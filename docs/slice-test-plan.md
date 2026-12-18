@@ -21,7 +21,8 @@ The driver has ff-merged every code phase into the base branch, `main`, in each 
 `git status --short` is clean in `/work/RecipeImportServer`, `/work/RecipeImportClient` and
 `/work/RecipeImportDeploy`: a dirty tree means an earlier phase left something behind, and that is
 a finding. Run every `kc project` verb from `/work/RecipeImportServer`: the CLI is cwd-bound, and
-the app's verbs are this repo's `client` component, which runs in `../RecipeImportClient`.
+this repo's `client` component runs the app's verbs, the two its own manifest carries, in
+`../RecipeImportClient`.
 
 ## 1. The gates
 

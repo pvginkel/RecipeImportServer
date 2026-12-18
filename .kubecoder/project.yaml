@@ -36,9 +36,10 @@ projects:
       - cexec modern-app uv run vulture app/ vulture_whitelist.py --min-confidence 80
 
   # The Android app, pvginkel/RecipeImportClient, checked out beside this repo
-  # (config.yaml's repos:). Its verbs live here rather than in a manifest of
-  # its own, so that `kc project test` from this repo's root gates a slice that
-  # changes the service's API and the app together.
+  # (config.yaml's repos:). Its own .kubecoder/project.yaml carries the same two
+  # commands; they are here too so that `kc project test` from this repo's root
+  # gates a slice that changes the service's API and the app together. The two
+  # copies are kept alike by hand.
   client:
     description: >-
       RecipeImportClient — the recipe import's Android app (Kotlin, Jetpack
@@ -47,7 +48,9 @@ projects:
     # The same two tasks IntercomClient's verbs and Jenkinsfile run. The release
     # build is unsigned here: Jenkins signs it with apksigner.
     build: cexec android ./gradlew assembleRelease
-    # JVM unit tests only; no emulator or device.
+    # The JVM unit tests of the release variant, the screens' UI tests among
+    # them under Robolectric. No emulator or device. A plain run writes no
+    # screenshot: recordRoborazziRelease records them.
     test: cexec android ./gradlew testReleaseUnitTest
     # No `lint:` yet: the app has no architecture model to validate, and no
     # code linter is configured.

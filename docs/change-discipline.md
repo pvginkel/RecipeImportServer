@@ -28,8 +28,10 @@ slices the build is split into; a slice builds what its `slice.md` asks, within 
 - **RecipeImportServer**, this repo: the Flask service in `backend/`, and the root's suite runner,
   dev stack and CI. Public.
 - **`../RecipeImportClient`**: the Android app, Kotlin and Jetpack Compose with Material 3.
-  Private. It carries no manifest of its own: its verbs are the `client` component of this repo's
-  `.kubecoder/project.yaml`, run from this repo's root. Its `README.md` says how it builds.
+  Private. Its own `.kubecoder/project.yaml` carries its `build` and `test` verbs, and this repo's
+  `client` component runs the same two commands, so that `kc project test` from this repo's root
+  runs every suite; the two copies are kept alike by hand. Its `README.md` says how it builds and
+  tests, and how its screenshots are recorded.
 - **`../RecipeImportDeploy`**: the deploy repo, private, which holds only a README until the deploy
   is built.
 - **`../RecipeImportServerSpecs`**: the spec repo, private, holding the slices of all three. The
@@ -102,10 +104,16 @@ again next time.
 - **`backend/tests/test_openapi_cache.py` skips**, because there is no frontend beside the backend.
   It is the one skip the suite has.
 - **The app's suite** is the JVM unit tests under `app/src/test/` in `../RecipeImportClient`, run
-  as `kc project test --project client`. The environment has no emulator and no device; how the
-  app's screens are tested is the design's ruling. The client has no lint verb, so its phase gate
-  runs only its tests: a change to the app also runs `kc project build --project client` before
-  it hands back, because the release build carries Android Lint's fatal checks.
+  as `kc project test` from its root, or as `kc project test --project client` from this repo's.
+  The environment has no emulator and no device; how the app's screens are tested is the design's
+  ruling: Robolectric draws them at a phone's and a tablet's size, on a fake of the service that
+  lives with the tests. The client has no lint verb, so its phase gate runs only its tests: a
+  change to the app also runs `kc project build` before it hands back, because the release build
+  carries Android Lint's fatal checks.
+- **The app's screenshots**, `app/screenshots/` in `../RecipeImportClient`, are a PNG of each
+  screen and state its UI tests capture. The suite's plain run neither writes nor compares them, so
+  a change to what a screen draws records them again, with the whole suite, and commits the folder
+  with the code; the app's `README.md` has the commands.
 
 ## Never hand-edit generated artifacts
 
