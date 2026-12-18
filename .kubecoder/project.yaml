@@ -1,0 +1,53 @@
+# `setup` runs `uv sync`, not `uv sync --locked`: a freshly generated app has
+# no uv.lock until the first setup writes it. Commit both locks (root and
+# backend/); CI, the suite runner and the Dockerfile sync `--locked`.
+projects:
+  root:
+    description: >-
+      RecipeImportServer monorepo — orchestration tooling (the suite runner), the
+      shared Procfile.dev dev stack, and CI.
+    setup: cexec modern-app uv sync
+    # The root's own Python, and the architecture model; backend/ lints itself.
+    lint:
+      # The rule set and the Ruff version are pinned in the root pyproject.toml.
+      - cexec modern-app uv run ruff check scripts tools
+      # The model AaC/RecipeImportServer validates (Jenkinsfile.architecture).
+      # A new app has none until it is seeded (CLAUDE.md), and this skips it.
+      # arch-validate exits 0 valid, 1 invalid, 2 transport: a 2 is the
+      # architecture service, not this repository.
+      - "if ls docs/architecture/*.yaml >/dev/null 2>&1; then cexec aac-tools arch-validate docs/architecture/*.yaml; else echo 'No architecture model in docs/architecture/ yet: CLAUDE.md says how to seed it'; fi"
+    # No `test:` here on purpose. The root project owns `run-suite`
+    # (tools/suite_runner), which is CI's single entry point and runs the
+    # backend suite itself — declaring it here would make `kc project test`
+    # run it an extra time. The backend's verb below is that same suite. CI
+    # keeps using `uv run run-suite` because it also needs the JUnit XML and
+    # the ===SUITE_RESULT:=== markers the Jenkinsfile parses.
+
+  backend:
+    description: >-
+      Writes a Trello recipe card from a recipe page or photos of paper, for the recipe import Android app, and serves that app's releases — Flask backend.
+    setup:
+      - cexec modern-app uv sync
+    test: cexec modern-app uv run pytest
+    # The same three checks backend/scripts/check.py runs.
+    lint:
+      - cexec modern-app uv run ruff check .
+      - cexec modern-app uv run mypy .
+      - cexec modern-app uv run vulture app/ vulture_whitelist.py --min-confidence 80
+
+  # The Android app, pvginkel/RecipeImportClient, checked out beside this repo
+  # (config.yaml's repos:). Its verbs live here rather than in a manifest of
+  # its own, so that `kc project test` from this repo's root gates a slice that
+  # changes the service's API and the app together.
+  client:
+    description: >-
+      RecipeImportClient — the recipe import's Android app (Kotlin, Jetpack
+      Compose with Material 3), built with Gradle in the android sidecar.
+    cwd: ../RecipeImportClient
+    # The same two tasks IntercomClient's verbs and Jenkinsfile run. The release
+    # build is unsigned here: Jenkins signs it with apksigner.
+    build: cexec android ./gradlew assembleRelease
+    # JVM unit tests only; no emulator or device.
+    test: cexec android ./gradlew testReleaseUnitTest
+    # No `lint:` yet: the app has no architecture model to validate, and no
+    # code linter is configured.

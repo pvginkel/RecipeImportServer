@@ -1,0 +1,17 @@
+# Changes here will be overwritten by Copier; NEVER EDIT MANUALLY
+_commit: v0.16.0
+_src_path: ../../ModernAppTemplate/backend
+author_email: pvginkel@gmail.com
+author_name: Pieter van Ginkel
+backend_port: 3801
+database_name: recipe_import_server
+frontend_port: 3800
+project_description: Writes a Trello recipe card from a recipe page or photos of paper,
+    for the recipe import Android app, and serves that app's releases
+project_name: recipe-import-server
+s3_bucket_name: recipe-import-server-attachments
+testing_port_offset: 10
+use_database: false
+use_oidc: true
+use_s3: false
+use_sse: false

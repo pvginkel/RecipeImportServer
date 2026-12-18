@@ -1,0 +1,48 @@
+# KubeCoder environment manifest for the RecipeImportServer monorepo.
+# Reference: https://kubecoder.home/help/reference/config-yaml/
+#
+# The environment of the recipe import: the service (this repo), the Android
+# app and the deploy repo beside it, so that a slice changes the service's API
+# and the app in one session (the design, pvginkel/ConvertBoodschappen
+# docs/design_recipe_import.md, decisions 5 and 6).
+#
+# No imageBuilder: the Dockerfile is built by Jenkins with
+# helmCharts.kaniko2(...), and nothing builds an image from inside this
+# environment.
+
+repos:
+  # The AI workflow's spec repository, shared across every environment that
+  # works on RecipeImportServer: the slices of all three repositories.
+  - url: https://github.com/pvginkel/RecipeImportServerSpecs
+    shared: true
+  # The Android app. project.yaml's `client` component runs its verbs.
+  - url: https://github.com/pvginkel/RecipeImportClient
+  # The deploy repo: the chart, its prd config (the image pin Jenkins writes)
+  # and its Terraform with the Keycloak client.
+  - url: https://github.com/pvginkel/RecipeImportDeploy
+
+capabilities:
+  github: rw
+
+tools:
+  # uv for the backend and the root, and the tool container scripts/dev.py
+  # runs the dev stack in.
+  - use: modern-app
+  # arch-validate, for the architecture model's lint step (project.yaml); the
+  # AaC/RecipeImportServer job runs the same command. Also the deploy repo's
+  # gen-architecture.
+  - use: aac-tools
+  # helm and terraform, for RecipeImportDeploy's verbs once it has a chart.
+  - use: iac
+  # The Android SDK, for RecipeImportClient's build and test verbs. Raised
+  # above the catalog's 5Gi: IntercomClient's Gradle build ran out of memory
+  # in it at 5Gi.
+  - use: android
+    resources:
+      limits:
+        memory: 8Gi
+
+ports:
+  - name: backend
+    port: 3801
+    type: http
