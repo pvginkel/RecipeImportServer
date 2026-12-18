@@ -1,0 +1,25 @@
+# What the dev pipeline reads about this project.
+# Schema: ${CLAUDE_PLUGIN_ROOT}/docs/project-contract.md
+#
+# The one contract file for the environment's three repositories: the slices
+# of RecipeImportServer, RecipeImportClient (project.yaml's `client`
+# component) and RecipeImportDeploy all live in the spec repo below.
+spec_repo = "../RecipeImportServerSpecs"
+design_philosophy = "docs/change-discipline.md"
+
+[test_phase]
+# The suites and the dev stack booted here, then the push. No deploy exists
+# yet, so there is nothing past the push to verify.
+strategy = "docs/slice-test-plan.md"
+
+[doc_phase]
+plan = "docs/slice-doc-plan.md"
+
+[push]
+enabled = true
+# No Jenkins job builds any of the three repositories yet, so a push reaches
+# origin and nothing else. The slice that adds the deploy sets this true.
+deploys = false
+
+# No [devlock]: there is no dev instance, so nothing contends over one.
+# No [migrations]: there is no database.
