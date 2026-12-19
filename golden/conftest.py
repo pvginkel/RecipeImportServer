@@ -1,4 +1,4 @@
-"""The golden suite: the backend against the real Trello, in this environment only.
+"""The golden suite: the backend against the real Trello and today's kept cards.
 
 It runs as ``kc project test --project golden``, and with every
 ``kc project test`` from the repo's root; never in CI, whose suite runner runs
@@ -12,8 +12,9 @@ The keys are the environment's ``TRELLO_API_KEY_SECRET`` and
 gives; the suite hands them to the app it builds, and no other suite reads
 them. The board is ``Recepten - TEST``, found by its name among the boards the
 token reaches, and the tests touch no other: a test that needs more lists than
-it has makes them there. Without a key, or without that board, the run stops
-before its first test, saying what to do.
+it has makes them there. The kept cards are the spec repo's, checked out beside
+this repo (``kept_cards.py``). Without a key, the test board or the kept cards,
+the run stops before its first test, saying what to do.
 """
 
 import os
@@ -22,6 +23,7 @@ import httpx
 import pytest
 
 from app.app_config import AppSettings
+from kept_cards import GOLDEN_FOLDER, kept_card_paths
 from trello_board import TEST_BOARD_NAME, Board
 
 # The template's fixtures, the app and its clients; a fixture here replaces
@@ -32,7 +34,15 @@ _BOARD = pytest.StashKey[Board]()
 
 
 def pytest_sessionstart(session: pytest.Session) -> None:
-    """Stop the run before the first test without the keys or the test board."""
+    """Stop the run before the first test without a key, the board or the cards."""
+    if not kept_card_paths():
+        pytest.exit(
+            f"{GOLDEN_FOLDER} holds no kept card. Check RecipeImportServerSpecs out "
+            "beside RecipeImportServer, its golden pages and their cards in its "
+            "golden/ folder.",
+            returncode=1,
+        )
+
     api_key = os.environ.get("TRELLO_API_KEY_SECRET")
     token = os.environ.get("TRELLO_TOKEN_SECRET")
     if not api_key or not token:
