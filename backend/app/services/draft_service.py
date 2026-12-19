@@ -87,9 +87,10 @@ Tijden, one item a line as the page words it, such as "Bereidingstijd: 10 \
 minuten". A heading the page gives nothing under is no group.
 - steps: the preparation's steps in order, one paragraph each, without their \
 numbers: as the page parts them, and where the page runs its preparation on \
-as one block, that block split into its steps, each the sentence or the few \
-sentences of one stage of the work, in the page's words, nothing reworded, \
-dropped or added.
+as one block, that block split into its steps, each one stage of the work, \
+such as making the sauce or serving the dish: the sentence or the few \
+sentences of that stage together, not a paragraph for every short sentence. \
+The page's words are kept: nothing reworded, dropped or added.
 - picture: the absolute link of the recipe's own picture, the photo of the \
 dish: the first link in the JSON-LD's image that names a picture, skipping an \
 empty one; otherwise the page's own main picture of the dish. Null where the \
