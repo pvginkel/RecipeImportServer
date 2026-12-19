@@ -22,6 +22,12 @@ the grader, the wording free. Its other fields are compared as a Dutch page's.
 The steps' similarity is difflib's ratio of the two texts' words, lowercased,
 taken as sequences: twice the words the longest matching blocks hold, over the
 words of both texts together; 1 for the same words in the same order.
+
+A paper recipe's draft is compared as a page's in its language, but for its
+picture, which Mariska adjusts in her review: it is on the kept card's photo,
+and its box overlaps the kept one by at least ``BOX_BAR``. The overlap is the
+pixels both boxes hold over the pixels either holds: 1 for the same box, 0 for
+two that do not touch. A kept card without a picture takes a draft without one.
 """
 
 import difflib
@@ -30,8 +36,10 @@ from dataclasses import dataclass
 
 from app.services.recipe_card import RecipeParts
 from grader import Grader, Pair
+from kept_cards import PhotoPicture
 
 STEPS_BAR = 0.6
+BOX_BAR = 0.3
 
 _WORD = re.compile(r"\w+")
 # A number as the template writes it: whole, with decimals, or a fraction
@@ -60,6 +68,14 @@ def differences(
     draft_picture: str | None,
 ) -> list[Difference]:
     """Every field in which a Dutch page's draft is not the kept card."""
+    return [
+        *recipe_differences(kept, draft),
+        *_exactly("picture", kept_picture, draft_picture),
+    ]
+
+
+def recipe_differences(kept: RecipeParts, draft: RecipeParts) -> list[Difference]:
+    """Every part but the picture in which a Dutch recipe's draft is not the kept card."""
     found = _exactly("title", kept.title, draft.title)
     found.extend(_course_servings_and_time(kept, draft))
     found.extend(
@@ -89,7 +105,7 @@ def differences(
             [tip.heading for tip in draft.tips],
         )
     )
-    found.extend(_steps_and_picture(kept, kept_picture, draft, draft_picture))
+    found.extend(_steps(kept, draft))
     return found
 
 
@@ -106,6 +122,16 @@ def translated_differences(
     by their places, their amounts and the grader's verdicts; its other fields
     as a Dutch page's.
     """
+    return [
+        *translated_recipe_differences(kept, draft, grader),
+        *_exactly("picture", kept_picture, draft_picture),
+    ]
+
+
+def translated_recipe_differences(
+    kept: RecipeParts, draft: RecipeParts, grader: Grader
+) -> list[Difference]:
+    """Every part but the picture in which a translated recipe's draft is not the kept card."""
     found = _course_servings_and_time(kept, draft)
     pairs = [Pair("title", "dish", kept.title, draft.title)]
     sections = [("ingredients", kept.ingredients, draft.ingredients)]
@@ -177,8 +203,33 @@ def translated_differences(
         for pair, verdict in zip(pairs, grader.verdicts(pairs), strict=True)
         if not verdict.same
     )
-    found.extend(_steps_and_picture(kept, kept_picture, draft, draft_picture))
+    found.extend(_steps(kept, draft))
     return found
+
+
+def photo_picture_differences(
+    kept: PhotoPicture | None, draft: PhotoPicture | None
+) -> list[Difference]:
+    """A paper recipe's picture on another photo, or a box overlapping the kept one under the bar."""
+    if kept is None or draft is None or kept.photo != draft.photo:
+        return _exactly("picture", kept, draft)
+    overlap = box_overlap(kept, draft)
+    if overlap < BOX_BAR:
+        return [
+            Difference(
+                f"picture's box, overlap {overlap:.2f} under {BOX_BAR}", kept, draft
+            )
+        ]
+    return []
+
+
+def box_overlap(kept: PhotoPicture, draft: PhotoPicture) -> float:
+    """The pixels both boxes hold over the pixels either holds, from 0 to 1."""
+    width = min(kept.right, draft.right) - max(kept.left, draft.left)
+    height = min(kept.bottom, draft.bottom) - max(kept.top, draft.top)
+    both = max(width, 0) * max(height, 0)
+    either = _area(kept) + _area(draft) - both
+    return both / either
 
 
 def in_dutch(html: str) -> bool:
@@ -216,13 +267,8 @@ def _course_servings_and_time(
     ]
 
 
-def _steps_and_picture(
-    kept: RecipeParts,
-    kept_picture: str | None,
-    draft: RecipeParts,
-    draft_picture: str | None,
-) -> list[Difference]:
-    """The steps under the bar or run on as one paragraph, and another picture."""
+def _steps(kept: RecipeParts, draft: RecipeParts) -> list[Difference]:
+    """The steps under the bar or run on as one paragraph."""
     found: list[Difference] = []
     similarity = steps_similarity(kept.steps, draft.steps)
     if similarity < STEPS_BAR:
@@ -235,8 +281,11 @@ def _steps_and_picture(
         )
     if len(kept.steps) > 1 and len(draft.steps) == 1:
         found.append(Difference("steps' paragraphs", len(kept.steps), len(draft.steps)))
-    found.extend(_exactly("picture", kept_picture, draft_picture))
     return found
+
+
+def _area(box: PhotoPicture) -> int:
+    return (box.right - box.left) * (box.bottom - box.top)
 
 
 def _exactly(field: str, kept: object, draft: object) -> list[Difference]:

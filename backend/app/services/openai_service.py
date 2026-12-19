@@ -1,8 +1,17 @@
 """OpenAI, which writes the drafts: the model's answer by a JSON schema."""
 
+import base64
+from collections.abc import Sequence
 from typing import Any
 
 import openai
+from openai.types.responses import (
+    EasyInputMessageParam,
+    ImageDetail,
+    ResponseInputImageParam,
+    ResponseInputMessageContentListParam,
+    ResponseInputTextParam,
+)
 
 from app.core_exceptions import ExternalServiceException
 from app.exceptions import NotConfiguredException, describe_unset
@@ -11,6 +20,10 @@ from app.services.health_service import CheckResult, CheckStatus, HealthService
 # How long the model may take over an answer, and the readiness check's own call
 REQUEST_TIMEOUT_SECONDS = 300.0
 CHECK_TIMEOUT_SECONDS = 2.0
+
+# A photo is seen at its own resolution: the box of a picture, in the photo's
+# own pixels, lands on it so, and a handwritten word is read at its finest
+_PHOTO_DETAIL: ImageDetail = "original"
 
 
 class OpenAIService:
@@ -40,8 +53,13 @@ class OpenAIService:
         text: str,
         schema_name: str,
         schema: dict[str, Any],
+        photos: Sequence[tuple[str, bytes]] = (),
     ) -> str:
-        """The model's answer to text, JSON that follows schema (structured outputs).
+        """The model's answer to text and photos, JSON that follows schema (structured outputs).
+
+        Each photo is a caption and a JPEG the model sees, after the text, in
+        their order. OpenAI is asked to store nothing of the call: the service
+        reads none back, and a photo is kept nowhere.
 
         Raises:
             NotConfiguredException: If the key is not set
@@ -58,7 +76,8 @@ class OpenAIService:
                 response = client.responses.create(
                     model=self.model,
                     instructions=instructions,
-                    input=text,
+                    input=[_message(text, photos)],
+                    store=False,
                     text={
                         "format": {
                             "type": "json_schema",
@@ -91,6 +110,24 @@ class OpenAIService:
         except openai.APIError as exc:
             raise ExternalServiceException("reach the model", _cause(exc)) from exc
         return CheckResult(CheckStatus.OK)
+
+
+def _message(text: str, photos: Sequence[tuple[str, bytes]]) -> EasyInputMessageParam:
+    """The user's message: the text, then each photo's caption and its image."""
+    content: ResponseInputMessageContentListParam = [
+        ResponseInputTextParam(type="input_text", text=text)
+    ]
+    for caption, jpeg in photos:
+        content.append(ResponseInputTextParam(type="input_text", text=caption))
+        content.append(
+            ResponseInputImageParam(
+                type="input_image",
+                image_url="data:image/jpeg;base64,"
+                + base64.b64encode(jpeg).decode("ascii"),
+                detail=_PHOTO_DETAIL,
+            )
+        )
+    return EasyInputMessageParam(role="user", content=content)
 
 
 def _cause(exc: openai.APIError) -> str:

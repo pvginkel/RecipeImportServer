@@ -1,12 +1,13 @@
-"""The kept cards: each golden page's card, read back into a recipe's parts.
+"""The kept cards: each golden page's and paper recipe's card, read back into a recipe's parts.
 
 The golden folder is the spec repo's, RecipeImportServerSpecs, checked out
 beside this repo; the environment's ``GOLDEN_FOLDER`` points the suite at
 another copy of it, such as a worktree of the spec repo. Each page there,
 ``NAME.html``, has its kept card beside it, ``NAME.txt``: a header naming the
 title, the servings and the picture, a blank line, and the card's description,
-which the template writes. The pages and the cards are not this public repo's
-to hold.
+which the template writes. The paper recipes are in its ``paper/``
+(``paper.py``), each one's card in the same shape. The pages, the photos and
+the cards are not this public repo's to hold.
 """
 
 import os
@@ -75,6 +76,36 @@ class KeptCard:
             "\n"
             f"{write_description(self.parts)}\n"
         )
+
+
+@dataclass(frozen=True)
+class PhotoPicture:
+    """The dish's picture on a paper recipe's photo, as its card's ``Image:`` line names it.
+
+    The photo's place among the recipe's, counting from 0, then the box's
+    left, top, right and bottom, in that photo's pixels as the app sends it.
+    """
+
+    photo: int
+    left: int
+    top: int
+    right: int
+    bottom: int
+
+    @classmethod
+    def read(cls, line: str | None) -> "PhotoPicture | None":
+        """The picture a paper card's ``Image:`` line names; None for an empty one.
+
+        Raises:
+            ValueError: If the line is not five whole numbers
+        """
+        if line is None:
+            return None
+        numbers = line.split(" ")
+        if len(numbers) != 5 or not all(number.isdigit() for number in numbers):
+            raise ValueError(f"Not a photo and a box: {line!r}")
+        photo, left, top, right, bottom = (int(number) for number in numbers)
+        return cls(photo=photo, left=left, top=top, right=right, bottom=bottom)
 
 
 def kept_card_paths() -> list[Path]:

@@ -6,8 +6,17 @@ from pathlib import Path
 import pytest
 
 from app.services.recipe_card import IngredientGroup, RecipeParts, Tip
-from comparison import STEPS_BAR, amounts, differences, in_dutch, steps_similarity
-from kept_cards import KeptCard, kept_card_paths
+from comparison import (
+    BOX_BAR,
+    STEPS_BAR,
+    amounts,
+    box_overlap,
+    differences,
+    in_dutch,
+    photo_picture_differences,
+    steps_similarity,
+)
+from kept_cards import KeptCard, PhotoPicture, kept_card_paths
 
 _PARTS = RecipeParts(
     title="Soep van de dag",
@@ -128,6 +137,58 @@ class TestDifferences:
         assert len(found) == 1
         assert found[0].field.startswith("steps, similarity ")
         assert found[0].draft == steps
+
+
+_BOX = PhotoPicture(photo=0, left=100, top=100, right=300, bottom=200)
+
+
+class TestPhotoPictureDifferences:
+    def test_finds_none_in_the_same_picture(self) -> None:
+        assert photo_picture_differences(_BOX, _BOX) == []
+
+    def test_finds_none_without_a_picture_in_either(self) -> None:
+        assert photo_picture_differences(None, None) == []
+
+    def test_takes_a_box_overlapping_the_kept_one_at_the_bar(self) -> None:
+        # Shifted by half its width: a third of the pixels either holds
+        draft = PhotoPicture(photo=0, left=200, top=100, right=400, bottom=200)
+
+        assert box_overlap(_BOX, draft) == pytest.approx(1 / 3)
+        assert BOX_BAR <= 1 / 3
+        assert photo_picture_differences(_BOX, draft) == []
+
+    @pytest.mark.parametrize(
+        ("draft", "field"),
+        [
+            pytest.param(None, "picture", id="none"),
+            pytest.param(
+                PhotoPicture(photo=1, left=100, top=100, right=300, bottom=200),
+                "picture",
+                id="another photo",
+            ),
+            pytest.param(
+                PhotoPicture(photo=0, left=250, top=100, right=450, bottom=200),
+                "picture's box, overlap 0.14 under 0.3",
+                id="a box overlapping too little",
+            ),
+            pytest.param(
+                PhotoPicture(photo=0, left=300, top=100, right=500, bottom=200),
+                "picture's box, overlap 0.00 under 0.3",
+                id="a box beside it",
+            ),
+        ],
+    )
+    def test_names_another_picture(
+        self, draft: PhotoPicture | None, field: str
+    ) -> None:
+        found = photo_picture_differences(_BOX, draft)
+
+        assert [(d.field, d.kept, d.draft) for d in found] == [(field, _BOX, draft)]
+
+    def test_names_a_picture_where_the_kept_card_has_none(self) -> None:
+        found = photo_picture_differences(None, _BOX)
+
+        assert [(d.field, d.kept, d.draft) for d in found] == [("picture", None, _BOX)]
 
 
 class TestStepsBar:

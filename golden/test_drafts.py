@@ -1,4 +1,4 @@
-"""The golden check: each golden page drafted as a client drafts it, against its card.
+"""The golden check: each golden page and paper recipe drafted as a client drafts it, against its card.
 
 Every page in the golden folder is sent to the draft route, gzipped, with its
 canonical link, by a holder of the user role, and its task is read at the task
@@ -9,8 +9,16 @@ without its kept card fails. Run with ``GOLDEN_WRITE_MISSING_CARDS=1``, the
 check first writes such a page's card beside it from the draft, in the kept
 cards' shape, for a person to read and keep; the page is checked on the next
 run.
+
+Every paper recipe (``paper.py``) is sent to the photo draft route the same
+way, its photos in their order, each as the app sends a page, and its draft
+compared with its kept card as a page's in the paper's language, but for its
+picture, which is compared by its photo and its box's overlap. A paper recipe
+without its kept card fails; its card is typed out from the photos by a person,
+never written from a draft.
 """
 
+import base64
 import gzip
 import json
 import os
@@ -24,9 +32,17 @@ from flask.testing import FlaskClient
 
 from app.app import App
 from app.app_config import AppSettings
-from comparison import differences, in_dutch, translated_differences
+from comparison import (
+    differences,
+    in_dutch,
+    photo_picture_differences,
+    recipe_differences,
+    translated_differences,
+    translated_recipe_differences,
+)
 from grader import Grader
-from kept_cards import KeptCard, golden_page_paths, read_description
+from kept_cards import KeptCard, PhotoPicture, golden_page_paths, read_description
+from paper import PaperRecipe, as_sent, paper_recipes
 from tasks import ended_task
 from trello_board import Board
 
@@ -90,6 +106,52 @@ class TestDrafts:
         )
 
 
+class TestPaperDrafts:
+    @pytest.mark.parametrize("recipe", paper_recipes(), ids=lambda recipe: recipe.name)
+    def test_the_draft_is_the_recipes_kept_card(
+        self,
+        recipe: PaperRecipe,
+        oidc_app: App,
+        oidc_client: FlaskClient,
+        generate_test_jwt: Callable[..., str],
+        board: Board,
+    ) -> None:
+        assert recipe.photos, f"{recipe.name} has a kept card and no photos"
+        assert len(recipe.cards) == 1, (
+            f"{recipe.name} has {len(recipe.cards)} kept cards, not one: "
+            f"{[card.name for card in recipe.cards]}. Type its card out from its "
+            "photos as NAME.LANG.txt, LANG the paper's language."
+        )
+        card = recipe.cards[0]
+
+        task = _draft_from_photos(
+            oidc_client, generate_test_jwt(roles=["user"]), recipe.photos
+        )
+
+        assert task["status"] == "completed", task["error"]
+        draft: dict[str, Any] = task["result"]
+        assert draft["list"] in board.open_list_names()
+        drafted = read_description(draft["title"], draft["description"])
+        kept = KeptCard.read(card)
+        if recipe.language(card) == "nl":
+            found = recipe_differences(kept.parts, drafted)
+        else:
+            grader = Grader(oidc_app.container.openai_service())
+            found = translated_recipe_differences(kept.parts, drafted, grader)
+        picture = draft["picture"]
+        found.extend(
+            photo_picture_differences(
+                PhotoPicture.read(kept.picture),
+                None
+                if picture is None
+                else PhotoPicture(photo=picture["photo"], **picture["box"]),
+            )
+        )
+        assert not found, f"{recipe.name}'s draft differs from its kept card:\n" + (
+            "\n".join(str(difference) for difference in found)
+        )
+
+
 class TestDraftWithAWrongOpenAIKey:
     @pytest.fixture
     def test_app_settings(self, test_app_settings: AppSettings) -> AppSettings:
@@ -128,6 +190,22 @@ def _draft(client: FlaskClient, token: str, page: Path) -> dict[str, Any]:
             "Content-Type": "application/json",
             "Content-Encoding": "gzip",
         },
+    )
+
+    assert started.status_code == 202, started.get_data(as_text=True)
+    return ended_task(
+        client, token, (started.json or {})["task_id"], _DRAFT_DEADLINE_SECONDS
+    )
+
+
+def _draft_from_photos(
+    client: FlaskClient, token: str, photos: list[Path]
+) -> dict[str, Any]:
+    """The task that drafted the paper recipe of the photos, read until it ended."""
+    sent = [base64.b64encode(as_sent(photo)).decode("ascii") for photo in photos]
+
+    started = client.post(
+        "/api/drafts/photos", json={"photos": sent}, headers=_bearer(token)
     )
 
     assert started.status_code == 202, started.get_data(as_text=True)

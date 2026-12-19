@@ -13,9 +13,10 @@ RecipeImportServer's ``.kubecoder/config.yaml`` gives; the suite hands them to
 the app it builds, and no other suite reads them. The board is
 ``Recepten - TEST``, found by its name among the boards the token reaches, and
 the tests touch no other: a test that needs more lists than it has makes them
-there. The kept cards are the spec repo's, checked out beside this repo
-(``kept_cards.py``). Without a key, the test board or the kept cards, or with
-a key OpenAI refuses, the run stops before its first test, saying what to do.
+there. The kept cards and the paper recipes are the spec repo's, checked out
+beside this repo (``kept_cards.py``, ``paper.py``). Without a key, the test
+board, the kept cards or the paper recipes, or with a key OpenAI refuses, the
+run stops before its first test, saying what to do.
 """
 
 import os
@@ -26,6 +27,7 @@ import pytest
 
 from app.app_config import AppSettings
 from kept_cards import GOLDEN_FOLDER, kept_card_paths
+from paper import PAPER_FOLDER, paper_recipes
 from trello_board import TEST_BOARD_NAME, Board
 
 # The template's fixtures, the app and its clients; a fixture here replaces
@@ -43,6 +45,13 @@ def pytest_sessionstart(session: pytest.Session) -> None:
             f"{GOLDEN_FOLDER} holds no kept card. Check RecipeImportServerSpecs out "
             "beside RecipeImportServer, its golden pages and their cards in its "
             "golden/ folder.",
+            returncode=1,
+        )
+    if not paper_recipes():
+        pytest.exit(
+            f"{PAPER_FOLDER} holds no paper recipe. Check RecipeImportServerSpecs "
+            "out beside RecipeImportServer, the paper recipes' photos and their "
+            "cards in its golden/paper/ folder.",
             returncode=1,
         )
 

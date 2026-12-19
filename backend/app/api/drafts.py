@@ -10,7 +10,10 @@ from spectree import Response as SpectreeResponse
 
 from app.exceptions import PayloadTooLargeException, ValidationException
 from app.schemas.common import ApiErrorResponseSchema
-from app.schemas.draft_schema import DraftFromPageRequestSchema
+from app.schemas.draft_schema import (
+    DraftFromPageRequestSchema,
+    DraftFromPhotosRequestSchema,
+)
 from app.schemas.task_schema import TaskStartResponse
 from app.services.container import ServiceContainer
 from app.services.draft_service import DraftService
@@ -71,6 +74,65 @@ def draft_from_page(
     auth = get_auth_context()
     started = draft_service.start_draft_from_page(
         str(page.link), page.html, auth.subject if auth else None
+    )
+    return jsonify(started.model_dump(mode="json")), 202
+
+
+# json= documents the body, which the handler validates itself: SpecTree's own
+# answer to an invalid one holds the photos it was sent, and is not the error
+# envelope. Skipping its validation, SpecTree warns that it fills no json
+# argument from the handler's annotations; the handler takes none.
+with warnings.catch_warnings():
+    warnings.simplefilter("ignore", UserWarning)
+    _validate_draft_from_photos = api.validate(
+        json=DraftFromPhotosRequestSchema,
+        resp=SpectreeResponse(
+            HTTP_202=TaskStartResponse,
+            HTTP_400=ApiErrorResponseSchema,
+            HTTP_413=ApiErrorResponseSchema,
+            HTTP_503=ApiErrorResponseSchema,
+        ),
+        skip_validation=True,
+    )
+
+
+@drafts_bp.route("/photos", methods=["POST"])
+@_validate_draft_from_photos
+@inject
+def draft_from_photos(
+    draft_service: DraftService = Provide[ServiceContainer.draft_service],
+) -> Any:
+    """Ask for the draft of a paper recipe's card from photos of its pages, which a task writes.
+
+    The body is the JSON object below: ``photos``, the recipe's pages, one or
+    more, in the order they were taken, each a JPEG in base64. The model reads
+    them all in one call. The service reads each photo as it is sent and never
+    turns it, whatever its orientation tag says; it keeps none once the task
+    has run. The answer is 202 at once, with the task writing the draft.
+
+    The draft is the task's result, read at ``GET /api/tasks/{task_id}/status``
+    until the task has ended: ``title``, the recipe's title and the card's
+    name; ``description``, the card's description in Markdown, in the recipe
+    book's format; ``list``, the name of the board's list the model picked;
+    and ``picture``, the dish's picture on one of the photos, or null where no
+    photo shows the dish. A picture is ``photo``, that photo's place among
+    those sent, counting from 0, and ``box``, the box around the picture in
+    that photo's pixels as sent, from its top left corner: ``left``, ``top``,
+    ``right`` and ``bottom``, the right and bottom edges past its pixels. The
+    box lies inside the photo and holds at least one pixel each way. A failed
+    task's ``error`` says why, such as OpenAI or Trello refusing the call or
+    not being reached, or the model answering no draft.
+
+    Answers 400 to a body that is not the JSON object below, that holds no
+    photo, or one of whose photos is not a whole JPEG; 413 to a body larger
+    than the service takes; and 503 with code ``NOT_CONFIGURED`` when the
+    service lacks OpenAI's key or Trello's key, token or board, its message
+    naming which. No answer holds a photo sent.
+    """
+    sent = DraftFromPhotosRequestSchema.model_validate_json(request.get_data())
+    auth = get_auth_context()
+    started = draft_service.start_draft_from_photos(
+        sent.photos, auth.subject if auth else None
     )
     return jsonify(started.model_dump(mode="json")), 202
 

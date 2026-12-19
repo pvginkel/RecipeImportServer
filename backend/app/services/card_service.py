@@ -15,14 +15,13 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
-from PIL import Image, ImageFile
 from pydantic import BaseModel
 
 from app.core_exceptions import ExternalServiceException
-from app.exceptions import ValidationException
 from app.schemas.card_schema import MadeCardSchema
 from app.schemas.task_schema import TaskStartResponse
 from app.services.base_task import BaseTask, ProgressHandle
+from app.services.pictures import JPEG_FORMATS, UNREADABLE, read_whole, require_jpeg
 from app.services.task_service import TaskService
 from app.services.trello_service import Cover, TrelloService
 
@@ -37,13 +36,6 @@ DOWNLOAD_TIMEOUT_SECONDS = 30.0
 
 # The quality a WebP is re-encoded to JPEG at
 JPEG_QUALITY = 90
-
-# Pillow reads a JPEG that holds further pictures, as some cameras write, as MPO
-_JPEG_FORMATS = ("JPEG", "MPO")
-
-# What Pillow raises on data that is no picture it reads whole: ValueError
-# on a PNG whose header chunk is cut short
-_UNREADABLE = (OSError, ValueError, Image.DecompressionBombError)
 
 _JPEG_SENT_NAME = "picture.jpg"
 
@@ -95,7 +87,7 @@ class CardService:
             ExternalServiceException: If Trello cannot be reached or refuses
         """
         if picture_jpeg is not None:
-            _require_jpeg(picture_jpeg)
+            require_jpeg(picture_jpeg, "The picture sent")
         list_id = self.trello_service.list_id(_OPERATION, list_name)
         return self.task_service.start_task(
             MakeCardTask(self),
@@ -186,8 +178,8 @@ def cover_of(data: bytes, link: str) -> Cover:
         ExternalServiceException: If data is no picture, or one without a MIME type
     """
     try:
-        picture = _read_whole(data)
-    except _UNREADABLE as exc:
+        picture = read_whole(data)
+    except UNREADABLE as exc:
         raise ExternalServiceException(
             _OPERATION, f"the picture at {link} is no picture: {exc}"
         ) from exc
@@ -200,7 +192,7 @@ def cover_of(data: bytes, link: str) -> Cover:
             data=jpeg.getvalue(),
             mime_type="image/jpeg",
         )
-    if picture.format in _JPEG_FORMATS:
+    if picture.format in JPEG_FORMATS:
         return Cover(name=name, data=data, mime_type="image/jpeg")
     mime_type = picture.get_format_mimetype()
     if mime_type is None:
@@ -209,22 +201,3 @@ def cover_of(data: bytes, link: str) -> Cover:
             f"the picture at {link} is a {picture.format} file, which has no MIME type",
         )
     return Cover(name=name, data=data, mime_type=mime_type)
-
-
-def _require_jpeg(data: bytes) -> None:
-    """Raise ValidationException unless data is a whole JPEG."""
-    try:
-        picture = _read_whole(data)
-    except _UNREADABLE as exc:
-        raise ValidationException(f"The picture sent is not a JPEG: {exc}") from exc
-    if picture.format not in _JPEG_FORMATS:
-        raise ValidationException(
-            f"The picture sent is not a JPEG: it is a {picture.format} file"
-        )
-
-
-def _read_whole(data: bytes) -> ImageFile.ImageFile:
-    """The picture data holds, decoded whole, so that one cut short fails."""
-    picture = Image.open(io.BytesIO(data))
-    picture.load()
-    return picture
