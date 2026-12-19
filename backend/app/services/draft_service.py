@@ -158,8 +158,9 @@ such as a greeting or a joke at its foot, is left off.
 
 A recipe in Dutch keeps its words: write the ingredients and the steps \
 exactly as the paper words them, its slips and typos included, its \
-abbreviations and fractions as written. Do not correct, rephrase, shorten, \
-complete or merge anything. Splitting a preparation the paper runs on as one \
+abbreviations and fractions as written, and its words apart or together as \
+written: a compound written in two parts stays in two, such as kippen soep. \
+Do not correct, rephrase, shorten, complete or merge anything. Splitting a preparation the paper runs on as one \
 block into its steps, as the steps part below says, changes none of its \
 words: do it.
 
