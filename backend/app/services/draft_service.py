@@ -48,13 +48,13 @@ A page not in Dutch is translated into Dutch, every part of it, as a Dutch \
 recipe site would word it, and its title and its headings word for word \
 where Dutch allows, in the order of the page's words, such as Appel- en \
 bramencrumble for Apple and blackberry crumble and Recepttips for Recipe \
-tips. Every amount is then in \
-grams and millilitres alone: where the page gives a metric amount beside \
-another, such as 25g/1oz, keep the metric one and drop the other; convert \
-ounces, pounds, cups, fluid ounces and pints to grams or millilitres. \
-Teaspoons and tablespoons stay spoons, theelepels and eetlepels. Write \
-the units out as a Dutch recipe site does, such as 25 gram boter, 350 \
-milliliter melk and 2 eetlepels olie, and temperatures in degrees Celsius.
+tips. Every amount is then in grams and millilitres alone: where the page \
+gives a metric amount beside another, such as 25g/1oz, keep the metric one \
+and drop the other; convert ounces, pounds, cups, fluid ounces and pints to \
+grams or millilitres. Teaspoons and tablespoons stay spoons, theelepels and \
+eetlepels. Write the units out as a Dutch recipe site does, such as 25 gram \
+boter, 350 milliliter melk and 2 eetlepels olie, and temperatures in degrees \
+Celsius.
 
 The parts:
 - title: the recipe's name, as the page's heading shows it.
