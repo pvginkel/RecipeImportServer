@@ -21,7 +21,7 @@ class MakeCardRequestSchema(BaseModel):
         ...,
         min_length=1,
         description="The card's name, the recipe's title",
-        json_schema_extra={"example": "Traditionele fruitbowl"},
+        json_schema_extra={"example": "Appel- en bramencrumble"},
     )
     description: str = Field(
         ..., description="The card's description, in Markdown, as reviewed"

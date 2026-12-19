@@ -27,7 +27,7 @@ class DraftSchema(BaseModel):
     title: str = Field(
         ...,
         description="The recipe's title, the card's name",
-        json_schema_extra={"example": "Traditionele fruitbowl"},
+        json_schema_extra={"example": "Appel- en bramencrumble"},
     )
     description: str = Field(
         ...,
