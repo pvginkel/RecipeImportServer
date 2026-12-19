@@ -43,8 +43,8 @@ projects:
   golden:
     description: >-
       The golden suite — the backend against the real OpenAI and Trello, on
-      the golden pages and the test board Recepten - TEST; run in this
-      environment only, never in CI.
+      the golden pages, the paper recipes and the test board Recepten - TEST;
+      run in this environment only, never in CI.
     cwd: golden
     test: cexec modern-app uv run --project ../backend pytest
     # The backend's rules. MYPYPATH: mypy reads the backend's app as source,

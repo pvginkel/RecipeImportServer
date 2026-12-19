@@ -39,9 +39,9 @@ slices the build is split into; a slice builds what its `slice.md` asks, within 
   it needs goes to the close-out report. [`slice-test-plan.md`](slice-test-plan.md) step 3.1 has
   how a commit is planned and lands.
 - **`../RecipeImportServerSpecs`**: the spec repo, private, holding the slices of all three, and
-  in its `golden/` the golden pages and their kept cards, which the golden suite reads and this
-  public repo does not hold. The tracker's project RecipeImportServer (RIS) holds the cards of all
-  three.
+  in its `golden/` the golden pages, the paper recipes' photos and their kept cards, which the
+  golden suite reads and this public repo does not hold. The tracker's project RecipeImportServer
+  (RIS) holds the cards of all three.
 
 ## The service's API is the app's contract
 
@@ -117,17 +117,26 @@ again next time.
   `OPENAI_API_KEY_SECRET`, `TRELLO_API_KEY_SECRET` and `TRELLO_TOKEN_SECRET`
   (`.kubecoder/config.yaml`'s `secrets:`), named apart from the backend's own settings so that no
   other suite reads them. Its cards go on the Trello board `Recepten - TEST`, never the recipe
-  board, and each test deletes the cards it made. Without a key, that board or the kept cards, the
-  run stops before its first test, saying what is missing.
+  board, and each test deletes the cards it made. Without a key, that board, the kept cards or the
+  paper recipes, or with a key OpenAI refuses for either of the backend's models, the run stops
+  before its first test, saying what to do.
 - **The golden check**, `golden/test_drafts.py`, drafts each golden page through the draft route
   and compares the draft with the page's kept card, field by field (`golden/comparison.py`). A page
   not in Dutch, by its `<html lang>`, is worded anew on every draft: its amounts are compared
   exactly, and its title, ingredient lines and group and tip headings are judged by a model grader
-  (`golden/grader.py`), the wording free. A page is `NAME.html` beside its kept card `NAME.txt` in
-  the spec repo's `golden/`, byte for byte. A run with `GOLDEN_WRITE_MISSING_CARDS=1` writes a new
-  page's card from its draft, for a person to read and keep, and fails that page; the next run
-  checks it. `GOLDEN_FOLDER` points the suite at another copy of the folder, such as a worktree of
-  the spec repo.
+  (`golden/grader.py`), the wording free, on `OPENAI_MODEL` whichever model wrote the draft. A
+  page is `NAME.html` beside its kept card `NAME.txt` in the spec repo's `golden/`, byte for byte.
+  A run with `GOLDEN_WRITE_MISSING_CARDS=1` writes a new page's card from its draft, for a person
+  to read and keep, and fails that page; the next run checks it. `GOLDEN_FOLDER` points the suite
+  at another copy of the folder, such as a worktree of the spec repo.
+- **The paper check**, in the same module, drafts each paper recipe through the photo draft route,
+  its photos in their order, each sent as the app sends a page: turned upright by its orientation
+  tag, at most 2,000 px on its long side, a JPEG (`golden/paper.py`). The draft is compared with
+  the recipe's kept card as a page's in the paper's language, but for its picture: it is on the
+  kept card's photo, its box overlapping the kept one by at least `BOX_BAR`. A paper recipe is its
+  photos, `NAME-1.jpg`, `NAME-2.jpg` and on, beside its kept card `NAME.LANG.txt`, LANG the
+  paper's language, in the spec repo's `golden/paper/`. Its card is typed out from the photos by a
+  person, never written from a draft: a paper recipe without one fails.
 - **`backend/tests/test_openapi_cache.py` skips**, because there is no frontend beside the backend.
   It is the one skip the suite has.
 - **The app's suite** is the JVM unit tests under `app/src/test/` in `../RecipeImportClient`, run

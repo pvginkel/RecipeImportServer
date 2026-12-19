@@ -71,10 +71,11 @@ counts from that log:
   `tests/test_openapi_cache.py`, which has no frontend to compare against. Any other skip is read:
   a test that skips because a system is down breaks the modern app guide's TEST-2, and is a
   finding.
-- **The golden suite** reads `N passed`, with no skip. It drafts every golden page on OpenAI and
-  makes its cards on the test board ([`change-discipline.md`](change-discipline.md), "Testability
-  is critical"). Without the environment's keys, the test board or the spec repo's kept cards
-  beside this repo, it stops before its first test with exit 1, naming what is missing.
+- **The golden suite** reads `N passed`, with no skip. It drafts every golden page and paper recipe
+  on OpenAI and makes its cards on the test board ([`change-discipline.md`](change-discipline.md),
+  "Testability is critical"). Without the environment's keys, the test board, or the spec repo's
+  kept cards and paper recipes beside this repo, it stops before its first test with exit 1,
+  naming what is missing.
 - **The app** reads `BUILD SUCCESSFUL` for both Gradle verbs. There is no emulator: what only a
   device shows is not verified here (step 5).
 - **`arch-validate`** prints `No architecture model in docs/architecture/ yet` while there is none,
