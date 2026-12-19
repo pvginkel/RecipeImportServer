@@ -24,6 +24,16 @@ repos:
 capabilities:
   github: rw
 
+# The keys slice 003's golden check and Trello tests run on here, never in the
+# Jenkins build (its planning, rulings D2, Q1 and D3): the catalog's OpenAI
+# key, and the Trello key and token that write the `Recepten - TEST` board.
+# Named apart from the backend's own OPENAI_API_KEY, TRELLO_API_KEY and
+# TRELLO_TOKEN, so that no other test sees them; the check hands them over.
+secrets:
+  OPENAI_API_KEY_SECRET: openai-api-key
+  TRELLO_API_KEY_SECRET: trello-api-key
+  TRELLO_TOKEN_SECRET: trello-token
+
 tools:
   # uv for the backend and the root, and the tool container scripts/dev.py
   # runs the dev stack in.
