@@ -1,4 +1,4 @@
-"""The golden suite: the backend against the real Trello and today's kept cards.
+"""The golden suite: the backend against the real OpenAI and Trello, and the kept cards.
 
 It runs as ``kc project test --project golden``, and with every
 ``kc project test`` from the repo's root; never in CI, whose suite runner runs
@@ -7,19 +7,21 @@ the backend's own suite alone, and never in that suite, which collects
 (``uv run --project ../backend``) and builds the backend's app on the
 template's fixtures, which it loads from the backend's tests.
 
-The keys are the environment's ``TRELLO_API_KEY_SECRET`` and
-``TRELLO_TOKEN_SECRET``, which RecipeImportServer's ``.kubecoder/config.yaml``
-gives; the suite hands them to the app it builds, and no other suite reads
-them. The board is ``Recepten - TEST``, found by its name among the boards the
-token reaches, and the tests touch no other: a test that needs more lists than
-it has makes them there. The kept cards are the spec repo's, checked out beside
-this repo (``kept_cards.py``). Without a key, the test board or the kept cards,
-the run stops before its first test, saying what to do.
+The keys are the environment's ``OPENAI_API_KEY_SECRET``,
+``TRELLO_API_KEY_SECRET`` and ``TRELLO_TOKEN_SECRET``, which
+RecipeImportServer's ``.kubecoder/config.yaml`` gives; the suite hands them to
+the app it builds, and no other suite reads them. The board is
+``Recepten - TEST``, found by its name among the boards the token reaches, and
+the tests touch no other: a test that needs more lists than it has makes them
+there. The kept cards are the spec repo's, checked out beside this repo
+(``kept_cards.py``). Without a key, the test board or the kept cards, or with
+a key OpenAI refuses, the run stops before its first test, saying what to do.
 """
 
 import os
 
 import httpx
+import openai
 import pytest
 
 from app.app_config import AppSettings
@@ -31,6 +33,7 @@ from trello_board import TEST_BOARD_NAME, Board
 pytest_plugins = ["tests.conftest_infrastructure"]
 
 _BOARD = pytest.StashKey[Board]()
+_OPENAI_API_KEY = pytest.StashKey[str]()
 
 
 def pytest_sessionstart(session: pytest.Session) -> None:
@@ -43,16 +46,33 @@ def pytest_sessionstart(session: pytest.Session) -> None:
             returncode=1,
         )
 
+    openai_api_key = os.environ.get("OPENAI_API_KEY_SECRET")
     api_key = os.environ.get("TRELLO_API_KEY_SECRET")
     token = os.environ.get("TRELLO_TOKEN_SECRET")
-    if not api_key or not token:
+    if not openai_api_key or not api_key or not token:
         pytest.exit(
-            "TRELLO_API_KEY_SECRET and TRELLO_TOKEN_SECRET must both be set. "
-            "RecipeImportServer's .kubecoder/config.yaml gives them under secrets: "
-            "run the suite in an environment started from that config "
-            "(kc env restart applies a changed one).",
+            "OPENAI_API_KEY_SECRET, TRELLO_API_KEY_SECRET and TRELLO_TOKEN_SECRET "
+            "must all be set. RecipeImportServer's .kubecoder/config.yaml gives "
+            "them under secrets: run the suite in an environment started from "
+            "that config (kc env restart applies a changed one).",
             returncode=1,
         )
+
+    model = AppSettings().openai_model
+    try:
+        with openai.OpenAI(
+            api_key=openai_api_key, timeout=10.0, max_retries=0
+        ) as client:
+            client.models.retrieve(model)
+    except openai.APIError as exc:
+        pytest.exit(
+            f"OpenAI cannot be reached, or refuses OPENAI_API_KEY_SECRET for the "
+            f"model {model}: {exc}. Check that api.openai.com answers from here, "
+            "and that the key is the one the environment's openai-api-key secret "
+            "holds.",
+            returncode=1,
+        )
+    session.config.stash[_OPENAI_API_KEY] = openai_api_key
 
     try:
         boards = Board.find(TEST_BOARD_NAME, api_key, token)
@@ -81,10 +101,17 @@ def board(request: pytest.FixtureRequest) -> Board:
 
 
 @pytest.fixture
-def test_app_settings(board: Board) -> AppSettings:
-    """App settings with the environment's Trello key and token, on the test board."""
+def openai_api_key(request: pytest.FixtureRequest) -> str:
+    """The environment's OpenAI key, as the run's start found it."""
+    return request.config.stash[_OPENAI_API_KEY]
+
+
+@pytest.fixture
+def test_app_settings(board: Board, openai_api_key: str) -> AppSettings:
+    """App settings with the environment's keys, on the test board."""
     return AppSettings(
         trello_api_key=board.api_key,
         trello_token=board.token,
         trello_board_id=board.id,
+        openai_api_key=openai_api_key,
     )

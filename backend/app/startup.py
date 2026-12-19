@@ -20,7 +20,7 @@ import click
 from flask import Blueprint, Flask
 from flask.wrappers import Response
 
-from app.exceptions import NotConfiguredException
+from app.exceptions import NotConfiguredException, PayloadTooLargeException
 from app.services.container import ServiceContainer
 from app.utils.flask_error_handlers import build_error_response
 
@@ -40,9 +40,11 @@ def register_blueprints(api_bp: Blueprint, app: Flask) -> None:
     if not api_bp._got_registered_once:
         from app.api.app_releases import app_releases_bp
         from app.api.board import board_bp
+        from app.api.drafts import drafts_bp
 
         api_bp.register_blueprint(app_releases_bp)
         api_bp.register_blueprint(board_bp)
+        api_bp.register_blueprint(drafts_bp)
 
 
 def register_error_handlers(app: Flask) -> None:
@@ -56,6 +58,18 @@ def register_error_handlers(app: Flask) -> None:
             {"message": "The service is not configured for this operation"},
             code=error.error_code,
             status_code=503,
+        )
+
+    @app.errorhandler(PayloadTooLargeException)
+    def handle_payload_too_large(
+        error: PayloadTooLargeException,
+    ) -> tuple[Response, int]:
+        logger.warning("Payload too large: %s", error.message)
+        return build_error_response(
+            error.message,
+            {"message": "The request carries more than the service takes"},
+            code=error.error_code,
+            status_code=413,
         )
 
 

@@ -91,6 +91,13 @@ class NotConfiguredException(BusinessLogicException):
         super().__init__(message, error_code="NOT_CONFIGURED")
 
 
+class PayloadTooLargeException(BusinessLogicException):
+    """Exception raised when a request carries more than the service takes."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message, error_code="PAYLOAD_TOO_LARGE")
+
+
 def describe_unset(settings: list[str]) -> str:
     """Say that the settings are not set: ``"A and B are not set"``."""
     if len(settings) == 1:

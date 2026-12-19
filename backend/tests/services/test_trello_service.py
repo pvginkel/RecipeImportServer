@@ -52,6 +52,29 @@ class TestTrelloService:
         )
         assert raised.value.error_code == "NOT_CONFIGURED"
 
+    @pytest.mark.parametrize(
+        ("given", "missing"),
+        [
+            pytest.param(
+                {}, ["TRELLO_API_KEY", "TRELLO_TOKEN", "TRELLO_BOARD_ID"], id="none"
+            ),
+            pytest.param(
+                {"api_key": "a key", "token": "a token"},
+                ["TRELLO_BOARD_ID"],
+                id="no board",
+            ),
+            pytest.param(
+                {"api_key": "a key", "token": "a token", "board_id": "a board"},
+                [],
+                id="all",
+            ),
+        ],
+    )
+    def test_missing_settings_names_what_is_unset(
+        self, container, given: dict[str, str], missing: list[str]
+    ):
+        assert _service(container, given).missing_settings() == missing
+
     @pytest.mark.parametrize(("given", "missing"), _PARTLY_CONFIGURED)
     def test_check_readiness_is_disabled_naming_what_is_missing(
         self, container, given: dict[str, str], missing: str

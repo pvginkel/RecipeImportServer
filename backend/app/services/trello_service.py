@@ -72,7 +72,7 @@ class TrelloService:
 
     def check_readiness(self) -> CheckResult:
         """Readiness check: Trello answers for the board."""
-        missing = self._missing_settings()
+        missing = self.missing_settings()
         if missing:
             return CheckResult(CheckStatus.DISABLED, describe_unset(missing))
         self._get(
@@ -83,7 +83,8 @@ class TrelloService:
         )
         return CheckResult(CheckStatus.OK)
 
-    def _missing_settings(self) -> list[str]:
+    def missing_settings(self) -> list[str]:
+        """The names of the settings a call needs that are not set."""
         settings = {
             "TRELLO_API_KEY": self.api_key,
             "TRELLO_TOKEN": self.token,
@@ -92,7 +93,7 @@ class TrelloService:
         return [name for name, value in settings.items() if value is None]
 
     def _require_settings(self, operation: str) -> None:
-        missing = self._missing_settings()
+        missing = self.missing_settings()
         if missing:
             raise NotConfiguredException(operation, missing)
 

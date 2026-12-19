@@ -1,12 +1,15 @@
 """The kept cards: each golden page's card, read back into a recipe's parts.
 
 The golden folder is the spec repo's, RecipeImportServerSpecs, checked out
-beside this repo. Each page there, ``NAME.html``, has its kept card beside it,
-``NAME.txt``: a header naming the title, the servings and the picture, a blank
-line, and the card's description, which the template writes. The pages and the
-cards are not this public repo's to hold.
+beside this repo; the environment's ``GOLDEN_FOLDER`` points the suite at
+another copy of it, such as a worktree of the spec repo. Each page there,
+``NAME.html``, has its kept card beside it, ``NAME.txt``: a header naming the
+title, the servings and the picture, a blank line, and the card's description,
+which the template writes. The pages and the cards are not this public repo's
+to hold.
 """
 
+import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,8 +21,9 @@ from app.services.recipe_card import (
     write_description,
 )
 
-GOLDEN_FOLDER = (
-    Path(__file__).resolve().parents[2] / "RecipeImportServerSpecs" / "golden"
+GOLDEN_FOLDER = Path(
+    os.environ.get("GOLDEN_FOLDER")
+    or Path(__file__).resolve().parents[2] / "RecipeImportServerSpecs" / "golden"
 )
 
 _CARD = re.compile(
@@ -44,7 +48,8 @@ class KeptCard:
     """A card as the golden folder keeps it: its parts and its picture's link."""
 
     parts: RecipeParts
-    picture: str
+    # None for a card without a picture, its Image: line empty
+    picture: str | None
 
     @classmethod
     def read(cls, path: Path) -> "KeptCard":
@@ -59,14 +64,14 @@ class KeptCard:
                 f"{path} has Persons: {card['persons']}, and its description "
                 f"{parts.servings}"
             )
-        return cls(parts=parts, picture=card["picture"])
+        return cls(parts=parts, picture=card["picture"] or None)
 
     def text(self) -> str:
         """The card in the kept cards' shape, its description the template's."""
         return (
             f"Title: {self.parts.title}\n"
             f"Persons: {self.parts.servings}\n"
-            f"Image: {self.picture}\n"
+            f"Image: {self.picture or ''}\n"
             "\n"
             f"{write_description(self.parts)}\n"
         )
@@ -75,6 +80,11 @@ class KeptCard:
 def kept_card_paths() -> list[Path]:
     """The golden folder's kept cards, by name."""
     return sorted(GOLDEN_FOLDER.glob("*.txt"))
+
+
+def golden_page_paths() -> list[Path]:
+    """The golden folder's pages, by name; each one's kept card has its stem."""
+    return sorted(GOLDEN_FOLDER.glob("*.html"))
 
 
 def read_description(title: str, description: str) -> RecipeParts:

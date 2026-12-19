@@ -9,9 +9,11 @@ from app.app_config import AppSettings
 from app.config import Settings
 from app.services.app_release_service import AppReleaseService
 from app.services.auth_service import AuthService
+from app.services.draft_service import DraftService
 from app.services.health_service import HealthService
 from app.services.metrics_service import MetricsService
 from app.services.oidc_client_service import OidcClientService
+from app.services.openai_service import OpenAIService
 from app.services.sse_connection_manager import SSEConnectionManager
 from app.services.task_service import TaskService
 from app.services.testing_service import TestingService
@@ -114,6 +116,23 @@ class ServiceContainer(containers.DeclarativeContainer):
         health_service=health_service,
     )
     register_for_background_startup(lambda c: c.trello_service())
+
+    # OpenAI, which writes the drafts. Built at startup, as Trello is.
+    openai_service = providers.Singleton(
+        OpenAIService,
+        api_key=app_config.provided.openai_api_key,
+        model=app_config.provided.openai_model,
+        health_service=health_service,
+    )
+    register_for_background_startup(lambda c: c.openai_service())
+
+    # The drafts of recipe cards, written as tasks
+    draft_service = providers.Singleton(
+        DraftService,
+        openai_service=openai_service,
+        trello_service=trello_service,
+        task_service=task_service,
+    )
 
 
 def start_background_services(container: Any) -> None:

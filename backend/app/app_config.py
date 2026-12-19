@@ -17,6 +17,8 @@ _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 # Under the backend's git-ignored tmp/, for the dev stack; a deployment sets its volume
 _DEFAULT_APP_RELEASE_DIR = _PROJECT_ROOT / "tmp" / "app-releases"
 
+_DEFAULT_OPENAI_MODEL = "gpt-6-luna"
+
 
 class AppEnvironment(BaseSettings):
     """Raw environment variable loading for app-specific settings."""
@@ -42,6 +44,12 @@ class AppEnvironment(BaseSettings):
         default=None,
         description="Id of the Trello board the recipe cards go on; no default",
     )
+    OPENAI_API_KEY: str | None = Field(
+        default=None, description="OpenAI API key the drafts are written with"
+    )
+    OPENAI_MODEL: str = Field(
+        default=_DEFAULT_OPENAI_MODEL, description="OpenAI model that writes the drafts"
+    )
 
 
 class AppSettings(BaseModel):
@@ -59,6 +67,10 @@ class AppSettings(BaseModel):
     trello_api_key: Annotated[str | None, Sensitive] = None
     trello_token: Annotated[str | None, Sensitive] = None
     trello_board_id: str | None = None
+    # Unset (None), the service writes no draft: OpenAI's readiness check
+    # reports it disabled, and asking for a draft refuses
+    openai_api_key: Annotated[str | None, Sensitive] = None
+    openai_model: str = _DEFAULT_OPENAI_MODEL
 
     def dump_for_logging(self) -> dict[str, str]:
         """Every setting, for the boot log, with the Sensitive ones as ``***``."""
@@ -77,4 +89,6 @@ class AppSettings(BaseModel):
             trello_api_key=env.TRELLO_API_KEY or None,
             trello_token=env.TRELLO_TOKEN or None,
             trello_board_id=env.TRELLO_BOARD_ID or None,
+            openai_api_key=env.OPENAI_API_KEY or None,
+            openai_model=env.OPENAI_MODEL or _DEFAULT_OPENAI_MODEL,
         )

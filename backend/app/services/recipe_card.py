@@ -19,7 +19,7 @@ blank line parts the blocks.
 
 import re
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 _DEFAULT_COURSE = "Hoofdgerecht"
 
@@ -40,12 +40,16 @@ _DECIMAL = re.compile(r"([0-9]+)[.,]([0-9]+)")
 class IngredientGroup(BaseModel):
     """Ingredients under a heading of their own, such as "Voor de saus"."""
 
+    model_config = ConfigDict(extra="forbid")
+
     heading: str
     ingredients: list[str]
 
 
 class Tip(BaseModel):
     """A tip under its own heading, such as "Bereidingstip" or "Variatie"."""
+
+    model_config = ConfigDict(extra="forbid")
 
     heading: str
     paragraphs: list[str]
@@ -55,7 +59,11 @@ class RecipeParts(BaseModel):
     """A recipe as a card holds it, but for its picture and its list.
 
     The title is the card's name; the description is written from the rest.
+    Every field is required and no other is allowed, as a JSON schema for the
+    model's structured outputs must have it.
     """
+
+    model_config = ConfigDict(extra="forbid")
 
     title: str
     # None where the recipe names no course
