@@ -38,8 +38,10 @@ slices the build is split into; a slice builds what its `slice.md` asks, within 
   only a phase whose `Target:` is that repo commits there; what the doc phase or the wrap-up finds
   it needs goes to the close-out report. [`slice-test-plan.md`](slice-test-plan.md) step 3.1 has
   how a commit is planned and lands.
-- **`../RecipeImportServerSpecs`**: the spec repo, private, holding the slices of all three. The
-  tracker's project RecipeImportServer (RIS) holds the cards of all three.
+- **`../RecipeImportServerSpecs`**: the spec repo, private, holding the slices of all three, and
+  in its `golden/` the golden pages and their kept cards, which the golden suite reads and this
+  public repo does not hold. The tracker's project RecipeImportServer (RIS) holds the cards of all
+  three.
 
 ## The service's API is the app's contract
 
@@ -105,7 +107,27 @@ again next time.
   template's token fixtures in `backend/tests/conftest_infrastructure.py` stand in for the identity
   provider. A fake of any other system needs the operator's approval, recorded as a ruling in the
   slice's plan; none is approved. Where the design says how an upstream system is tested, that is
-  the ruling to follow.
+  the ruling to follow. OpenAI and Trello are the golden suite's: the backend's suite tests what
+  needs neither, such as a service without their keys, and CI calls neither.
+- **The golden suite**, `golden/` at the repo's root, is the `kc project` component `golden`: the
+  backend against the real OpenAI and Trello, run as `kc project test --project golden` and with
+  every `kc project test` from the root, in this environment only. CI never runs it: the suite
+  runner runs the backend's suite alone, whose pytest collects `backend/tests` only. It builds the
+  backend's app on the template's fixtures and hands it the environment's
+  `OPENAI_API_KEY_SECRET`, `TRELLO_API_KEY_SECRET` and `TRELLO_TOKEN_SECRET`
+  (`.kubecoder/config.yaml`'s `secrets:`), named apart from the backend's own settings so that no
+  other suite reads them. Its cards go on the Trello board `Recepten - TEST`, never the recipe
+  board, and each test deletes the cards it made. Without a key, that board or the kept cards, the
+  run stops before its first test, saying what is missing.
+- **The golden check**, `golden/test_drafts.py`, drafts each golden page through the draft route
+  and compares the draft with the page's kept card, field by field (`golden/comparison.py`). A page
+  not in Dutch, by its `<html lang>`, is worded anew on every draft: its amounts are compared
+  exactly, and its title, ingredient lines and group and tip headings are judged by a model grader
+  (`golden/grader.py`), the wording free. A page is `NAME.html` beside its kept card `NAME.txt` in
+  the spec repo's `golden/`, byte for byte. A run with `GOLDEN_WRITE_MISSING_CARDS=1` writes a new
+  page's card from its draft, for a person to read and keep, and fails that page; the next run
+  checks it. `GOLDEN_FOLDER` points the suite at another copy of the folder, such as a worktree of
+  the spec repo.
 - **`backend/tests/test_openapi_cache.py` skips**, because there is no frontend beside the backend.
   It is the one skip the suite has.
 - **The app's suite** is the JVM unit tests under `app/src/test/` in `../RecipeImportClient`, run

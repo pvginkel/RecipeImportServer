@@ -36,8 +36,7 @@ projects:
       - cexec modern-app uv run vulture app/ vulture_whitelist.py --min-confidence 80
 
   # The tests that run in this environment only, against the real OpenAI and
-  # Trello:
-  # never in CI, whose suite runner runs the backend alone, and outside
+  # Trello: never in CI, whose suite runner runs the backend alone, and outside
   # backend/, so that the backend's own pytest does not collect them. They run
   # on the backend's environment and build the backend's app, handing it the
   # keys config.yaml's secrets: give as *_SECRET, which nothing else reads.

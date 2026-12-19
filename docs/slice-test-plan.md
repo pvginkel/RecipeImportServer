@@ -46,8 +46,8 @@ verdicts; otherwise run them again first.
 ```bash
 cd /work/RecipeImportServer
 kc project build    # client: ./gradlew assembleRelease, unsigned, with Android Lint's fatal checks
-kc project test     # backend: pytest; client: ./gradlew testReleaseUnitTest, JVM only
-kc project lint     # root: ruff, and arch-validate; backend: ruff, mypy, vulture
+kc project test     # backend and golden: pytest; client: ./gradlew testReleaseUnitTest, JVM only
+kc project lint     # root: ruff, and arch-validate; backend: ruff, mypy, vulture; golden: ruff, mypy
 ```
 
 When the slice changed `../RecipeImportDeploy`, its own verbs too, and when it changed
@@ -71,6 +71,10 @@ counts from that log:
   `tests/test_openapi_cache.py`, which has no frontend to compare against. Any other skip is read:
   a test that skips because a system is down breaks the modern app guide's TEST-2, and is a
   finding.
+- **The golden suite** reads `N passed`, with no skip. It drafts every golden page on OpenAI and
+  makes its cards on the test board ([`change-discipline.md`](change-discipline.md), "Testability
+  is critical"). Without the environment's keys, the test board or the spec repo's kept cards
+  beside this repo, it stops before its first test with exit 1, naming what is missing.
 - **The app** reads `BUILD SUCCESSFUL` for both Gradle verbs. There is no emulator: what only a
   device shows is not verified here (step 5).
 - **`arch-validate`** prints `No architecture model in docs/architecture/ yet` while there is none,
@@ -123,14 +127,17 @@ It reads:
 - `/health/healthz`: `200`, `{"ready": true, "status": "alive"}`;
 - `/health/readyz`: `200`, with `"ready": true`, `"stage": "local-dev"` and `"status": "ok"`. Its
   `checks` holds the readiness checks the service registers, each with its result: a check the
-  slice added is in it;
+  slice added is in it. `openai` and `trello` read `disabled`, naming the settings not set: the dev
+  stack has no OpenAI or Trello key and no board;
 - `openapi 200`;
 - both published probes `200`, and the log's last lines show them arriving from an address other
   than `127.0.0.1`: the environment's ingress.
 
 **The slice's own endpoints are exercised on this same instance**, with `curl`, their status codes
 and bodies checked against the slice's criteria. With OIDC off the dev stack checks no token; the
-sign-in and its roles are the suite's to prove, on the template's token fixtures.
+sign-in and its roles are the suite's to prove, on the template's token fixtures. A route that
+needs OpenAI or Trello answers `503` with code `NOT_CONFIGURED` there; what those systems answer is
+the golden suite's, in step 1.
 
 Stop the stack by its supervisor's pid, never the `cexec` client's: killing the client lets honcho
 die without stopping its services, which keep running in the tool container.
@@ -456,7 +463,9 @@ It reads:
   of this step; a second failure is a finding;
 - `/health/healthz`: `{"ready": true, "status": "alive"}` and `200`;
 - `/health/readyz`: `200`, with `"ready": true`, `"stage": "prd"` and `"status": "ok"`, its `checks`
-  the readiness checks the service registers;
+  the readiness checks the service registers, `openai` and `trello` among them `ok`: the pod has
+  their keys and the recipe board. Neither check is critical, so either failing leaves readyz `200`
+  with `"status": "degraded"`;
 - `/updates?action=version`: `200` with no token, its body the highest version code kept, empty
   while none is. Where the slice pushed the app, it is the number of the build 3.5 followed, or of
   a later build;
