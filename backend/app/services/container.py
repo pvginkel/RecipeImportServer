@@ -7,6 +7,7 @@ from dependency_injector import containers, providers
 
 from app.app_config import AppSettings
 from app.config import Settings
+from app.services.app_release_service import AppReleaseService
 from app.services.auth_service import AuthService
 from app.services.health_service import HealthService
 from app.services.metrics_service import MetricsService
@@ -67,8 +68,16 @@ class ServiceContainer(containers.DeclarativeContainer):
         lifecycle_coordinator=lifecycle_coordinator,
     )
 
-    # Auth services - OIDC authentication
-    auth_service = providers.Singleton(AuthService, config=config)
+    # Auth services - OIDC authentication. Every route answers a holder of the
+    # service's user role; the release upload, a holder of pipeline alone
+    # (@allow_roles).
+    auth_service = providers.Singleton(
+        AuthService,
+        config=config,
+        read_role="user",
+        write_role="user",
+        additional_roles=["pipeline"],
+    )
     oidc_client_service = providers.Singleton(OidcClientService, config=config)
 
     # SSE connection manager (always included - TaskService depends on it)
@@ -87,6 +96,12 @@ class ServiceContainer(containers.DeclarativeContainer):
         cleanup_interval=config.provided.task_cleanup_interval_seconds,
     )
     register_for_background_startup(lambda c: c.task_service().startup())
+
+    # The app's releases, which the update channel serves
+    app_release_service = providers.Singleton(
+        AppReleaseService,
+        release_dir=app_config.provided.app_release_dir,
+    )
 
 
 def start_background_services(container: Any) -> None:

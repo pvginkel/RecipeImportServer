@@ -27,7 +27,13 @@ def create_container() -> ServiceContainer:
 
 def register_blueprints(api_bp: Blueprint, app: Flask) -> None:
     """Register all app-specific blueprints on api_bp (under /api prefix)."""
-    pass
+    # Flask refuses a child blueprint once api_bp is registered on an app, and
+    # api_bp is a module-level singleton the suite registers on an app per
+    # test: register the children once.
+    if not api_bp._got_registered_once:
+        from app.api.app_releases import app_releases_bp
+
+        api_bp.register_blueprint(app_releases_bp)
 
 
 def register_error_handlers(app: Flask) -> None:
@@ -41,7 +47,9 @@ def register_root_blueprints(app: Flask) -> None:
     Use this for internal endpoints, WebSocket handlers, or other routes
     that should not be nested under the /api URL prefix.
     """
-    pass
+    from app.api.updates import updates_bp
+
+    app.register_blueprint(updates_bp)
 
 
 def register_cli_commands(cli: click.Group) -> None:

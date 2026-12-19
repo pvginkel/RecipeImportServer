@@ -17,5 +17,17 @@ this file, after the imports: ``os.environ.setdefault("MY_SETTING", "value")``.
 Without one the suite passes where ``.env`` sets it, and fails in CI.
 """
 
+from pathlib import Path
+
+import pytest
+
+from app.app_config import AppSettings
+
 # Import all infrastructure fixtures
 from tests.conftest_infrastructure import *  # noqa: F403
+
+
+@pytest.fixture
+def test_app_settings(tmp_path: Path) -> AppSettings:
+    """App settings that keep the app's releases in the test's own directory."""
+    return AppSettings(app_release_dir=tmp_path / "app-releases")
