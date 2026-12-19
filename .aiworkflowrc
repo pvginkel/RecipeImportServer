@@ -8,8 +8,8 @@ spec_repo = "../RecipeImportServerSpecs"
 design_philosophy = "docs/change-discipline.md"
 
 [test_phase]
-# The suites and the dev stack booted here, then the push. No deploy exists
-# yet, so there is nothing past the push to verify.
+# The suites and the dev stack booted here, then the push in the deploy's
+# order and the deployed service checked.
 strategy = "docs/slice-test-plan.md"
 
 [doc_phase]
@@ -17,9 +17,9 @@ plan = "docs/slice-doc-plan.md"
 
 [push]
 enabled = true
-# No Jenkins job builds any of the three repositories yet, so a push reaches
-# origin and nothing else. The slice that adds the deploy sets this true.
-deploys = false
+# A push of RecipeImportServer's main is the production deploy: its Jenkins
+# job pins the image into RecipeImportDeploy, which Argo CD rolls to prd.
+deploys = true
 
 # No [devlock]: there is no dev instance, so nothing contends over one.
 # No [migrations]: there is no database.

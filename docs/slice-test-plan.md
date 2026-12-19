@@ -6,12 +6,21 @@ bottom and do what it says.
 
 ## What this phase proves
 
-**Verification is local, then the push.** Nothing is deployed yet. No Jenkins job builds any of the
-three repositories, so a push reaches `origin` and nothing else, which is why `.aiworkflowrc` says
-`deploys = false`. **There is no deploy to verify:** no build to follow, no image, no roll, no
-deployed service to probe. The deploy (the Jenkins job, the image, the chart, the Keycloak client)
-is later work. The slice that builds it rewrites step 4 and sets `deploys = true`. There is no dev
-instance either, so there is no devlock.
+**Verification is local, then the push, then production.** A push of this repo's `main` runs the
+Jenkins job `RecipeImportServer` (the `Jenkinsfile`): the backend's suite in a Kubernetes Job, the
+image `recipe-import-server`, and a commit pinning it into `../RecipeImportDeploy`
+(`config/prd/values.yaml`, `images.recipeImportServer`), from which Argo CD's Application
+`recipe-import-prd` rolls the Deployment `recipe-import` in the namespace `recipe-import-prd`.
+**The push to `main` is the production deploy**, which is why `.aiworkflowrc` says
+`deploys = true`. The Deployment is `Recreate`: the service is down from the old pod's stop until
+the new one is ready. There is one stage, prd, and no dev instance, so there is no devlock.
+
+So this phase proves the slice here first, the gates and the live check on the dev stack, then
+pushes in the order of step 3 and checks the deployed service in step 4. The service's name is
+RecipeImportDeploy's (`host:` in its `config/prd/values.yaml`): every step reads it from there, and
+it is never written in this public repo.
+
+No Jenkins job builds `../RecipeImportClient` yet, so its push reaches `origin` and nothing else.
 
 No gate is known red: a failure in step 1 is this slice's and blocks.
 
@@ -19,10 +28,15 @@ No gate is known red: a failure in step 1 is this slice's and blocks.
 
 The driver has ff-merged every code phase into the base branch, `main`, in each repo. Confirm that
 `git status --short` is clean in `/work/RecipeImportServer`, `/work/RecipeImportClient` and
-`/work/RecipeImportDeploy`: a dirty tree means an earlier phase left something behind, and that is
-a finding. Run every `kc project` verb from `/work/RecipeImportServer`: the CLI is cwd-bound, and
-this repo's `client` component runs the app's verbs, the two its own manifest carries, in
-`../RecipeImportClient`.
+`/work/RecipeImportDeploy`, and in `/work/scratch/ArgoCDDeploy` when `state.json`'s `bases` names
+it: a dirty tree means an earlier phase left something behind, and that is a finding. Run every
+`kc project` verb from its repo's root: the CLI is cwd-bound, and this repo's `client` component
+runs the app's verbs, the two its own manifest carries, in `../RecipeImportClient`.
+
+**This phase may run twice.** Step 3.1 stops it with an `action` while a plan Job is still to be
+run, and the round after the answer runs this doc from the top again. Steps 1 and 2 stand from the
+round that asked when no repo's `main` has moved since and `verification.json` holds their
+verdicts; otherwise run them again first.
 
 ## 1. The gates
 
@@ -33,9 +47,21 @@ kc project test     # backend: pytest; client: ./gradlew testReleaseUnitTest, JV
 kc project lint     # root: ruff, and arch-validate; backend: ruff, mypy, vulture
 ```
 
-All three must exit 0. Run each on its own and read its own exit status, never through a pipe:
-`$?` after a pipe is the pipe's status. Each verb prints a status line per statement and names its
-full log on its last line, `/tmp/kc/project/<verb>-*.log`, which ends `exit status: <n>`. Read the
+When the slice changed `../RecipeImportDeploy`, its own verbs too, and when it changed
+ArgoCDDeploy, that repo's. They run in the `iac` and `aac-tools` tool containers:
+
+```bash
+cd /work/RecipeImportDeploy
+kc project lint     # chart-deps, helm lint, terraform fmt
+kc project test     # the chart rendered as Argo CD renders prd, the Terraform's mocked plans, the keycloak-client module's tests
+cd /work/scratch/ArgoCDDeploy
+kc project lint     # helm lint of the chart and of the registry
+kc project test     # the registry rendered, then ArgoCDDeploy's own architecture model generated and validated
+```
+
+All must exit 0. Run each on its own and read its own exit status, never through a pipe: `$?`
+after a pipe is the pipe's status. Each verb prints a status line per statement and names its full
+log on its last line, `/tmp/kc/project/<verb>-*.log`, which ends `exit status: <n>`. Read the
 counts from that log:
 
 - **The backend suite** reads `N passed, 1 skipped`. The skip is
@@ -43,10 +69,11 @@ counts from that log:
   a test that skips because a system is down breaks the modern app guide's TEST-2, and is a
   finding.
 - **The app** reads `BUILD SUCCESSFUL` for both Gradle verbs. There is no emulator: what only a
-  device shows is not verified here (step 3).
+  device shows is not verified here (step 5).
 - **`arch-validate`** prints `No architecture model in docs/architecture/ yet` while there is none,
   and passes. Once a model exists, it is a network call to the architecture service: exit 1 is a
-  finding, and exit 2 (transport) is *not verified*, reported as such, never passed.
+  finding, and exit 2 (transport) is *not verified*, reported as such, never passed. ArgoCDDeploy's
+  `test` makes the same call, read the same way.
 
 The Gradle verbs run in the `android` tool container. A verb whose connection to it drops while
 `kc env describe` says the container restarted for memory is run again on its own, once; a second
@@ -122,49 +149,344 @@ are not the stack's: the run loop's driver, other sessions' processes, and the G
 daemons the client's builds leave, which are expected. `git status --short` is as clean as in
 step 0: `logs/` is ignored.
 
-## 3. Check off `verification.json`
-
-Mark each acceptance criterion with the evidence that settled it: the command run and what it
-returned. A criterion nothing in steps 1 and 2 exercised is an untested criterion (a finding) or a
-check missing from this doc, not "passed by inspection". Nothing here installs or runs the app on a
-device, and nothing reaches a deployed service: a criterion only one of those settles is `owed`
-where the plan marks it `owed_after`, and otherwise a finding, never a pass.
-
-## 4. Push
+## 3. Push and deploy
 
 Push only when step 1 is green and this round appended no phase. A round with findings hands back
 without pushing, and the round after the fix phases pushes. Pushing is then this phase's job,
 honouring any repo named in `plan.md`'s `## Push holds`: after this phase the driver checks every
-repo the slice committed to against its `origin`, and an unpushed one stops the run.
+repo the slice committed to against its `origin`, and an unpushed one stops the run. The spec repo
+is not this phase's to push.
 
-The repos are this one, and `../RecipeImportClient` and `../RecipeImportDeploy` where the slice
-changed them. The spec repo is not this phase's to push. See which are ahead:
+The order: RecipeImportDeploy (3.1), this repo (3.2), a Jenkins job the slice adds (3.3),
+ArgoCDDeploy (3.4), RecipeImportClient (3.5). A repo the slice did not change is skipped.
+RecipeImportDeploy goes first so that the chart already sets what the new image needs (a setting, a
+secret, a volume) when the image rolls; where its change removes what the running image still
+reads, this repo goes first instead.
+
+Every waiter below is `kubecoder:track-build`'s `track_build.py`, never one of your own. Each runs
+for many minutes: run it the way this session runs a long command.
+
+Whether the service is deployed yet decides the waits below:
 
 ```bash
-for r in /work/RecipeImportServer /work/RecipeImportClient /work/RecipeImportDeploy; do
-  git -C "$r" fetch origin && echo "$r: ahead $(git -C "$r" rev-list --count origin/main..main), behind $(git -C "$r" rev-list --count main..origin/main)"
-done
+cexec iac kubectl --context prd get application -n argocd-prd recipe-import-prd
 ```
 
-Push each repo that is ahead, in that order. Nothing deploys yet, so the order serves nothing but
-reading the log. In each, rebase first:
+`NotFound` means this is the first deploy: no Application follows RecipeImportDeploy until
+ArgoCDDeploy's registry entry is pushed, in 3.4, once the first build has pinned, so that the
+service never rolls on the pin slot's placeholder.
+
+### 3.1 RecipeImportDeploy: planned, then landed
+
+Argo CD applies whatever reaches RecipeImportDeploy's `main`, the Terraform its PreSync hook applies
+included (the Keycloak clients, the release volume), so a commit reaches that `main` only at a SHA
+a plan Job has read; CI's image-pin commits alone skip it. Starting the plan Job is a write this
+environment cannot make: Pilot's Ansible work item runs it. So the push takes two passes of this
+phase: the first stops on an `action` for the plan Job, and the round after it reads the plan and
+lands `main`. Which pass this is, `origin` says:
 
 ```bash
-cd <repo>
-git rebase origin/main
+cd /work/RecipeImportDeploy
+git fetch origin
+git log --oneline main..origin/main
 ```
 
-A repo that was also behind now has the slice's commits on top of new ones. Run step 1 again, all
-three verbs, on the rebased head before pushing it; the deploy repo has no gate of its own. Then:
+Commits listed there landed after the slice began, CI's pins among them: `git rebase origin/main`,
+and run step 1's RecipeImportDeploy verbs again on the rebased head. Then:
+
+```bash
+BRANCH=slice-<NNN>; SHA=$(git rev-parse HEAD)    # <NNN>: the slice's number
+git rev-parse origin/main; git rev-parse -q --verify "origin/$BRANCH"
+```
+
+- **`$SHA` is `origin/main`**: RecipeImportDeploy has nothing of the slice left to push. Where
+  `origin/$BRANCH` still stands, a pass landed `main` and ended before it finished: run the landing
+  block below from its `track_build.py` line on. Then go on to 3.2.
+- **The branch is missing, or its head is not `$SHA`**: the plan to read is still to come. Push
+  the branch, `git push --force-with-lease origin "HEAD:refs/heads/$BRANCH"`, mark in
+  `verification.json` what steps 1 and 2 settled, and hand back `action`. Its `summary` asks for
+  Pilot's Ansible work item, with `$SHA` in full: "Run the plan Job of
+  https://pvginkel.github.io/SOPs/runbooks/argocd.html#planning-a-stages-terraform-as-its-hook-applies-it
+  for RecipeImportDeploy's stage `prd`: `REPO=RecipeImportDeploy APP_PATH= STAGE=prd
+  NS=recipe-import-prd BRANCH=slice-<NNN>`, its `REV` `<SHA>`, the head of that branch. Leave the
+  Job standing: skip the sheet's last `delete job`." Its `paste_back` asks for the log's `presync:`
+  lines from `presync: planning against` on, and the Job's exit code. A moved `origin/main` brings
+  the run back here, since the rebase gives a new SHA.
+- **The branch's head is `$SHA`**: read the plan. The paste-back is in `plan.md`'s rulings
+  section; the Job's own log, which the read-only kubeconfig in `iac` reads, is what decides:
+
+```bash
+J=(cexec iac kubectl --context prd -n argocd-hooks)
+"${J[@]}" get job tf-plan-recipe-import-prd -o jsonpath='{.status.conditions[-1:].type}{"\n"}'
+"${J[@]}" logs job/tf-plan-recipe-import-prd | grep '^presync: '
+```
+
+`Complete` is exit 0, since the Job runs once (`backoffLimit: 0`); `Failed` is a plan that could
+not finish. A Job whose pod is gone left its log in Elasticsearch, each attempt a pod of its own
+name; read the newest:
+
+```bash
+curl -s -u "$ELASTIC_USER:$ELASTIC_PASSWORD" "$ELASTIC_URL/filebeat-*/_search" -H 'Content-Type: application/json' -d '{"size":5000,"sort":[{"@timestamp":"asc"}],"_source":["kubernetes.pod.name","message"],"query":{"bool":{"filter":[{"term":{"kubernetes.namespace":"argocd-hooks"}},{"wildcard":{"kubernetes.pod.name":"tf-plan-recipe-import-prd-*"}}]}}}' | python3 -I -c '
+import json,sys
+for h in json.load(sys.stdin)["hits"]["hits"]:
+    s=h["_source"]; m=s.get("message","")
+    if m.startswith("presync: "): print(s["kubernetes"]["pod"]["name"], m)'
+```
+
+The plan lands `main` only when all of these hold:
+
+- it planned `$SHA` as stage `prd`: `presync: cloning https://github.com/pvginkel/RecipeImportDeploy.git
+  at <SHA>`, `presync: terraform runs as stage=prd, namespace=recipe-import-prd` and
+  `presync: planning against argocd/RecipeImportDeploy/prd/terraform.tfstate: nothing is applied`;
+- it finished: `Complete`, and last `presync: plan only: nothing was applied and no volume was
+  reattached`. Read from Elasticsearch, which keeps no exit code, that last line stands for it: the
+  hook prints it as its final step, once the plan has succeeded;
+- `presync: the plan carries N change(s):` lists the changes the slice's acceptance criteria name,
+  each `presync:   <address>: <action>` with the action they name, and nothing else. A stage's
+  first plan creates and does nothing else.
+
+A change they do not name, one with another action (a `replace` where they name an `update`), or
+a plan that failed is a blocking finding, quoting the change list as read, and the commit does not
+land. No plan of `$SHA`, a Job that was never run or one that cloned another SHA, asks again: hand
+back the same `action`, with `$SHA` in full. Otherwise `main` fast-forwards to the SHA the plan
+read, the roll is followed, and the topic branch goes:
+
+```bash
+git ls-remote origin "refs/heads/$BRANCH"    # still $SHA
+git push origin "$SHA:refs/heads/main"
+timeout 3300 ~/.local/bin/track_build.py --deploy RecipeImportDeploy main "$SHA" --roll-timeout 1800
+cexec iac kubectl --context prd -n argocd-hooks logs job/tf-presync-recipe-import-prd | grep 'Apply complete!'
+git push origin --delete "$BRANCH"
+```
+
+On the first deploy, leave out the `track_build.py` and `Apply complete!` lines: no Application
+follows RecipeImportDeploy yet, so `main`'s landing syncs nothing, and 3.4 reads the hook's apply.
+The push to `main` is a fast-forward and never forced: one that is refused means `origin/main`
+moved after the rebase, so run this step again from the top, which asks for the plan again. The
+hook's apply reads `Apply complete! Resources: <n> added, <m> changed, <d> destroyed.`, each count
+the plan's.
+
+### 3.2 This repo: the build
+
+```bash
+cd /work/RecipeImportServer
+git fetch origin
+git log --oneline main..origin/main
+```
+
+Commits listed there landed after the slice began: `git rebase origin/main`, and run step 1 again,
+all three verbs, on the rebased head. Then, **the production deploy**:
+
+```bash
+git push origin HEAD:main
+SHA=$(git rev-parse HEAD)
+git fetch origin && test "$SHA" = "$(git rev-parse origin/main)" && echo pushed
+timeout 3300 ~/.local/bin/track_build.py RecipeImportServer --hash "$SHA" --roll-timeout 1800 --diagnose
+```
+
+On the first deploy the job does not exist yet: the push builds nothing, and 3.3 creates the job
+and follows its first build in place of the last line.
+
+`track_build.py` follows the build, the pin commit it pushes to RecipeImportDeploy and Argo CD's
+roll of it, and its summary says how each went. Its exit status:
+
+- `0`: the build is green and `recipe-import-prd` rolled the pin commit.
+- `1`: the build failed; `--diagnose` printed the console tail. A finding.
+- `3`: an operational problem (auth, a build that never appeared, a fetch). Fix the cause and run it
+  again; the build is not re-run.
+- `5`, `6`, `7`: the roll failed, timed out, or Argo CD did not pick it up. The diagnosis it wrote to
+  disk is named in the summary. A blocking finding: the service is down, or on the image it ran
+  before, until a fix phase lands.
+
+A `NOT_BUILT` build superseded by a newer push is not a failure: read the build that replaced it.
+The build is green when its stages `Checkout`, `Test`, `Build recipe-import-server image` and
+`Write image pins` all are. Its pin commit is `ci: image pins from RecipeImportServer #<n>` on
+RecipeImportDeploy's `main`, `<n>` the build's number. Bring the local clone up to it:
+
+```bash
+cd /work/RecipeImportDeploy
+git fetch origin && git merge --ff-only origin/main
+git log -1 --format='%H %s' origin/main
+```
+
+### 3.3 A Jenkins job the slice adds
+
+When the slice adds a Jenkins job, `RecipeImportServer` on the first deploy, it is created once its
+repo's push is on `origin`, never before. Creating it with its push trigger installs the repo's
+push hook, and a job made before the push would build whatever reached `main` first, another
+environment's push included, without the slice's code. The job is the `Job:` of its repo's
+`Jenkinsfile` header; Jenkins answers 404 for it while it does not exist:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' -u "$JENKINS_USER:$JENKINS_TOKEN" "$JENKINS_URL/job/<job>/api/json"
+```
+
+It is made as the `kubecoder:jenkins-pipelines` skill's new-repo guide says (NEW-1 to NEW-3): from
+the guide's `config.xml` template with its push trigger, `REPO` the repo's name, written to a
+directory of its own under `/work/scratch/`, at the controller's root, since no folder of the
+recipe import's exists. The architecture producer's job, `AaC/<repo>`, is the operator's
+(`CLAUDE.md`), never made here.
+
+```bash
+curl -fsS -u "$JENKINS_USER:$JENKINS_TOKEN" -X POST -H 'Content-Type: application/xml' \
+    --data-binary @config.xml "$JENKINS_URL/createItem?name=<job>"
+gh api repos/pvginkel/<repo>/hooks --jq '.[] | [.active, (.events | join(",")), .config.url] | @tsv'
+curl -fsS -u "$JENKINS_USER:$JENKINS_TOKEN" -X POST "$JENKINS_URL/job/<job>/build"
+```
+
+The hook list shows the hook Jenkins installed within seconds: `true`, `push`, and a URL ending
+`/github-webhook/`. Creating the job starts no build, and the push came before the hook, so the
+first build is started through the API. It is the job's build 1. Follow it, with
+`--no-follow-argocd` while `recipe-import-prd` does not exist, since nothing follows its pin
+commit until 3.4:
+
+```bash
+timeout 3300 ~/.local/bin/track_build.py <job> --buildnr 1 --no-follow-argocd --diagnose
+curl -fsS -u "$JENKINS_USER:$JENKINS_TOKEN" "$JENKINS_URL/job/<job>/1/wfapi/describe" | python3 -I -c 'import json,sys; [print(s["name"], s["status"]) for s in json.load(sys.stdin)["stages"]]'
+curl -fsS -u "$JENKINS_USER:$JENKINS_TOKEN" "$JENKINS_URL/job/<job>/1/api/json?tree=actions%5Bcauses%5BshortDescription%5D,lastBuiltRevision%5BSHA1%5D%5D"; echo
+```
+
+Its exit statuses and stages read as in 3.2. Its cause is `Started by user …`, and its revision
+the SHA its repo's push put on `main`, or a later head of `main` where another push came between.
+Then check the `Jenkinsfile`'s `Controller config:` block against the job: its path, its SCM repo
+and branch, its script path. Bring RecipeImportDeploy's clone up to the pin commit as 3.2 does.
+
+### 3.4 ArgoCDDeploy: the registry entry
+
+Only when the slice changed ArgoCDDeploy, as the first deploy does with the entry `recipe-import`
+in `releases/values.yaml`, and only once the first build has pinned: the entry makes Argo CD create
+`recipe-import-prd`, whose first sync rolls whatever `images.recipeImportServer` holds. Other
+projects push ArgoCDDeploy's `main` too. From the driver's clone:
+
+```bash
+cd /work/scratch/ArgoCDDeploy
+git fetch origin
+git log --oneline main..origin/main
+```
+
+Commits listed there landed after the slice began: `git rebase origin/main`, and run step 1's
+ArgoCDDeploy verbs again on the rebased head. Then:
+
+```bash
+git push origin HEAD:main
+SHA=$(git rev-parse HEAD)
+timeout 1800 ~/.local/bin/track_build.py --deploy ArgoCDDeploy main "$SHA"
+timeout 1800 ~/.local/bin/track_build.py AaC/ArgoCDDeploy --hash "$SHA"
+```
+
+The first waiter follows `releases`, whose sync creates `recipe-import-prd`; the push also runs
+ArgoCDDeploy's architecture job, which the second follows. `recipe-import-prd` then syncs on its
+own: its PreSync hook applies the Terraform the plan Job read in 3.1, then the chart rolls on the
+pin. Follow it to the end, with room for the first apply:
+
+```bash
+cd /work/RecipeImportDeploy
+git fetch origin && git merge --ff-only origin/main
+timeout 3300 ~/.local/bin/track_build.py --deploy RecipeImportDeploy main "$(git rev-parse origin/main)" --roll-timeout 1800
+cexec iac kubectl --context prd -n argocd-hooks logs job/tf-presync-recipe-import-prd | grep 'Apply complete!'
+```
+
+The waiter's exit statuses read as in 3.2, and the hook's apply as in 3.1.
+
+### 3.5 RecipeImportClient
+
+When the slice changed it, last, once the service has rolled:
+
+```bash
+cd /work/RecipeImportClient
+git fetch origin
+git log --oneline main..origin/main
+```
+
+Commits listed there landed after the slice began: `git rebase origin/main`, and run step 1's
+`kc project build` and `kc project test --project client` from this repo again. Then:
 
 ```bash
 git push origin HEAD:main
 git fetch origin && test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" && echo pushed
 ```
 
-Nothing follows the push: no build starts, so there is nothing to wait for or track.
+Nothing builds it, so nothing follows the push. A slice that gives the app its Jenkins job creates
+the job after this push, as 3.3 says.
+
+## 4. The deployed checks
+
+After the last push that deploys. Argo CD and the cluster first, read with the read-only
+kubeconfig in `iac`:
+
+```bash
+K=(cexec iac kubectl --context prd)
+"${K[@]}" get application -n argocd-prd recipe-import-prd -o jsonpath='{.status.sync.status} {.status.health.status} {.status.sync.revision}{"\n"}'
+"${K[@]}" get deploy -n recipe-import-prd recipe-import -o jsonpath='{.status.readyReplicas} {range .spec.template.spec.containers[*]}{.name} {.image}{end}{"\n"}'
+"${K[@]}" get pods,externalsecret,pvc -n recipe-import-prd
+```
+
+- `Synced Healthy <SHA>`, `<SHA>` the pin commit of the build 3.2 or 3.3 followed, or a later
+  commit of RecipeImportDeploy's `main`;
+- `1 backend …/recipe-import-server:<n>`, `<n>` that build's number;
+- the pod `1/1` `Running` with no restarts, each ExternalSecret `SecretSynced` and ready, and the
+  release volume's claim `Bound`. The pod's readiness probe is `/health/readyz`, so a ready pod
+  already answered it.
+
+Then the service at its name, on the home CA's certificate:
+
+```bash
+HOST=$(sed -n 's/^host: //p' /work/RecipeImportDeploy/config/prd/values.yaml)
+CA=/usr/local/share/ca-certificates/homelab-root.crt
+dig +short "$HOST"
+echo | openssl s_client -connect "$HOST:443" -servername "$HOST" -verify_hostname "$HOST" -CAfile "$CA" -no-CApath -no-CAstore 2>/dev/null | grep -E '^issuer=|Verify return code'
+for p in /health/healthz /health/readyz '/updates?action=version'; do curl -sS --max-time 10 -w " $p %{http_code}\n" "https://$HOST$p"; done
+for p in /api/ui-setup /api/docs/openapi.json; do curl -sS --max-time 10 -o /dev/null -w "$p %{http_code}\n" "https://$HOST$p"; done
+curl -sS --max-time 10 -o /dev/null -w "POST /api/app-releases %{http_code}\n" -X POST "https://$HOST/api/app-releases"
+```
+
+It reads:
+
+- `dig`: an address, published by the homelab DNS from the Service's annotations;
+- `Verify return code: 0 (ok)`: the certificate verifies against the home CA's root alone, the name
+  included, and its issuer is the home CA's intermediate. A new name's certificate may still be on
+  its way at the first handshake, so one that does not verify is checked once more after the rest
+  of this step; a second failure is a finding;
+- `/health/healthz`: `{"ready": true, "status": "alive"}` and `200`;
+- `/health/readyz`: `200`, with `"ready": true`, `"stage": "prd"` and `"status": "ok"`, its `checks`
+  the readiness checks the service registers;
+- `/updates?action=version`: `200` with no token, its body the highest version code kept, empty
+  while none is;
+- `/api/ui-setup` and `POST /api/app-releases`: `401`, the API refusing a call without a token;
+  `/api/docs/openapi.json`: `200`, the OpenAPI document served without one.
+
+**A Keycloak client with a sign-in flow that the slice added or changed** answers an authorization
+request with the realm's sign-in form. Its client id and redirect are those RecipeImportDeploy's
+`terraform/keycloak.tf` declares; the realm is the backend's issuer:
+
+```bash
+ISSUER=$(sed -n 's/^  issuerUrl: //p' /work/RecipeImportDeploy/config/prd/values.yaml)
+curl -sS --max-time 20 -G "$ISSUER/protocol/openid-connect/auth" --data-urlencode client_id=<client> \
+    --data-urlencode redirect_uri=<redirect> --data-urlencode response_type=code --data-urlencode scope=openid \
+    --data-urlencode code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM --data-urlencode code_challenge_method=S256 \
+    -o /tmp/kc.html -w '%{http_code}\n'
+grep -o -e 'id="kc-form-login"' -e 'id="kc-error-message"' /tmp/kc.html | sort -u
+```
+
+It prints `200` and `id="kc-form-login"` alone. Keycloak's error page, for an unknown client or a
+redirect the client does not allow, answers `400` with `id="kc-error-message"`: a finding. The rest
+of a client, its roles, grants and mappers, is settled by the plan Job's reading and the hook's
+apply (3.1).
+
+**Then each criterion only the deployed service settles**, checked against the slice's criteria,
+read-only. Nothing here signs in, mints a token or installs the app.
+
+## 5. Check off `verification.json`
+
+Mark each acceptance criterion with the evidence that settled it: the command run and what it
+returned. A criterion nothing in steps 1 to 4 exercised is an untested criterion (a finding) or a
+check missing from this doc, not "passed by inspection". A criterion only a sign-in, a token, or the
+app on a device settles is `owed` where the plan marks it `owed_after`, and otherwise a finding,
+never a pass.
 
 ## Findings
 
 Blocking findings come back as appended phases; sub-bar findings go in the close-out report. A check
-that cannot be run is reported as *not verified*, never as passed.
+that cannot be run is reported as *not verified*, never as passed. A fix to RecipeImportDeploy is a
+phase's commit, which step 3.1 plans and lands like any other; one the doc phase or the wrap-up
+finds goes to the close-out (`CLAUDE.md` § The deploy repo).

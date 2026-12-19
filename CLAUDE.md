@@ -39,6 +39,16 @@ template-owned file to add app behaviour; use the extension points instead:
 
 If the template lacks an extension point you need, add it to the template first.
 
+## The deploy repo
+
+A push of `main` deploys: the Jenkins job `RecipeImportServer` tests the backend, builds its image
+and pins it into `../RecipeImportDeploy`, the service's chart and the Terraform its PreSync hook
+applies, and Argo CD applies whatever reaches that repo's `main`. So a commit reaches that `main`
+only at a SHA a plan Job has read, CI's image pins alone exempt, and only a phase whose `Target:` is
+that repo commits there. A change the doc phase or the wrap-up finds it needs goes to the close-out
+report, for a later slice's phase to commit and its plan Job to land.
+[`docs/slice-test-plan.md`](docs/slice-test-plan.md) step 3.1 has how a commit is planned and lands.
+
 ## Architecture model
 
 RecipeImportServer is a producer in the estate's federated architecture model. Its model is

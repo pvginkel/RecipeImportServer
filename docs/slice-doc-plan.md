@@ -33,9 +33,16 @@ what it describes.
 7. **`../RecipeImportClient/README.md`** says what the app is and how it builds and tests. A slice
    that changed either brings it along. The edit is committed on that repo's checked-out `main`,
    which the driver pushes.
-8. **`../RecipeImportDeploy/README.md`** says what the deploy repo holds. A slice that changed that
-   repo brings it along, committed on its `main` the same way. That holds while nothing deploys
-   from the repo; the slice that builds the deploy rewrites this item.
+8. **`../RecipeImportDeploy/README.md`** says what the deploy repo holds. It is read here and never
+   committed: every commit to RecipeImportDeploy reaches its `main` only at a SHA a plan Job has
+   read, and only the test phase's push meets that ([`slice-test-plan.md`](slice-test-plan.md),
+   step 3.1), so the code phase that changes the deploy (a setting, a secret, a volume, a Keycloak
+   client) keeps the README true in its own commit. A gap this phase finds there goes in the
+   close-out `--for` the next slice still to run that changes RecipeImportDeploy, from the spec
+   repo's `slices/` or `slices/backlog/`: that slice's code phase commits the README and its plan
+   Job lands it. With no such slice, it goes `--for` the next free slice number, which the operator
+   holds. Never to the wrap-up: the driver pushes the wrap-up's commit to RecipeImportDeploy's
+   `main` with no plan Job.
 
 **The architecture model in `docs/architecture/` is not this phase's.** It is kept current
 centrally from this repo's commits, as `CLAUDE.md` says, and while none exists, seeding it is the
