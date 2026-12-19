@@ -9,6 +9,7 @@ from app.app_config import AppSettings
 from app.config import Settings
 from app.services.app_release_service import AppReleaseService
 from app.services.auth_service import AuthService
+from app.services.card_service import CardService
 from app.services.draft_service import DraftService
 from app.services.health_service import HealthService
 from app.services.metrics_service import MetricsService
@@ -130,6 +131,13 @@ class ServiceContainer(containers.DeclarativeContainer):
     draft_service = providers.Singleton(
         DraftService,
         openai_service=openai_service,
+        trello_service=trello_service,
+        task_service=task_service,
+    )
+
+    # The reviewed recipe cards, made on the board as tasks
+    card_service = providers.Singleton(
+        CardService,
         trello_service=trello_service,
         task_service=task_service,
     )

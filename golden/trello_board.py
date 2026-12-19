@@ -1,12 +1,13 @@
 """The golden suite's own reach into Trello: the test board, found by its name.
 
 The tests read the board through it to know what the service should answer,
-and give the board the lists a test needs. It touches no board but the one
-it finds.
+give the board the lists a test needs, read back the cards the service made,
+and delete them. It touches no board but the one it finds.
 """
 
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -22,6 +23,24 @@ class TrelloList:
     name: str
     closed: bool
     pos: float
+
+
+@dataclass(frozen=True)
+class Attachment:
+    name: str
+    mime_type: str
+    data: bytes
+
+
+@dataclass(frozen=True)
+class TrelloCard:
+    id: str
+    name: str
+    description: str
+    list_id: str
+    # How many attachments it has, and its cover, None for a card without one
+    attachments: int
+    cover: Attachment | None
 
 
 class Board:
@@ -73,6 +92,68 @@ class Board:
             trello_list.name for trello_list in self.lists() if not trello_list.closed
         ]
 
+    def list_id(self, name: str) -> str:
+        """The id of the board's first open list of the name."""
+        return next(
+            trello_list.id
+            for trello_list in self.lists()
+            if trello_list.name == name and not trello_list.closed
+        )
+
+    def card(self, link: str) -> TrelloCard:
+        """The card at link, its cover downloaded.
+
+        Raises:
+            ValueError: If the card is not on this board
+        """
+        # A card's link is https://trello.com/c/<short link>/<its name>
+        short_link = urlsplit(link).path.split("/")[2]
+        with _client(self.api_key, self.token) as client:
+            card = _get_one(
+                client,
+                f"/cards/{short_link}",
+                fields="name,desc,idList,idBoard,idAttachmentCover",
+            )
+            if card["idBoard"] != self.id:
+                raise ValueError(f"The card at {link} is not on the test board")
+            attachments = _get(
+                client, f"/cards/{card['id']}/attachments", fields="name,mimeType,url"
+            )
+            cover = None
+            for attachment in attachments:
+                if attachment["id"] == card["idAttachmentCover"]:
+                    download = client.get(attachment["url"])
+                    download.raise_for_status()
+                    cover = Attachment(
+                        name=attachment["name"],
+                        mime_type=attachment["mimeType"],
+                        data=download.content,
+                    )
+        return TrelloCard(
+            id=card["id"],
+            name=card["name"],
+            description=card["desc"],
+            list_id=card["idList"],
+            attachments=len(attachments),
+            cover=cover,
+        )
+
+    def card_ids_named(self, name: str) -> list[str]:
+        """The ids of the board's cards of the name, archived ones included."""
+        with _client(self.api_key, self.token) as client:
+            cards = _get(
+                client, f"/boards/{self.id}/cards", filter="all", fields="name"
+            )
+        return [card["id"] for card in cards if card["name"] == name]
+
+    def delete_card(self, card_id: str) -> None:
+        """Delete the board's card of the id."""
+        with _client(self.api_key, self.token) as client:
+            card = _get_one(client, f"/cards/{card_id}", fields="idBoard")
+            if card["idBoard"] != self.id:
+                raise ValueError(f"The card {card_id} is not on the test board")
+            client.delete(f"/cards/{card_id}").raise_for_status()
+
     def ensure_open_lists(self, names: list[str]) -> None:
         """Give the board an open list of each name, reopening or making one."""
         for name in names:
@@ -118,4 +199,11 @@ def _get(client: httpx.Client, path: str, **params: str) -> list[dict[str, Any]]
     response = client.get(path, params=params)
     response.raise_for_status()
     result: list[dict[str, Any]] = response.json()
+    return result
+
+
+def _get_one(client: httpx.Client, path: str, **params: str) -> dict[str, Any]:
+    response = client.get(path, params=params)
+    response.raise_for_status()
+    result: dict[str, Any] = response.json()
     return result

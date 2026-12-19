@@ -10,7 +10,7 @@ from app.app_config import AppSettings
 from app.config import Settings
 from app.exceptions import NotConfiguredException
 from app.services.health_service import CheckStatus
-from app.services.trello_service import TrelloService
+from app.services.trello_service import Cover, TrelloService
 
 
 def _service(container, given: dict[str, str]) -> TrelloService:
@@ -51,6 +51,30 @@ class TestTrelloService:
             f"Cannot read the board's lists because {missing} not set"
         )
         assert raised.value.error_code == "NOT_CONFIGURED"
+
+    @pytest.mark.parametrize(("given", "missing"), _PARTLY_CONFIGURED)
+    def test_list_id_refuses_naming_what_is_missing(
+        self, container, given: dict[str, str], missing: str
+    ):
+        with pytest.raises(NotConfiguredException) as raised:
+            _service(container, given).list_id("make the card", "Soep")
+
+        assert raised.value.message == (
+            f"Cannot make the card because {missing} not set"
+        )
+
+    @pytest.mark.parametrize(("given", "missing"), _PARTLY_CONFIGURED)
+    def test_make_card_refuses_naming_what_is_missing(
+        self, container, given: dict[str, str], missing: str
+    ):
+        cover = Cover(name="soep.jpg", data=b"a picture", mime_type="image/jpeg")
+
+        with pytest.raises(NotConfiguredException) as raised:
+            _service(container, given).make_card("a list", "Soep", "Soep.", cover)
+
+        assert raised.value.message == (
+            f"Cannot make the card because {missing} not set"
+        )
 
     @pytest.mark.parametrize(
         ("given", "missing"),

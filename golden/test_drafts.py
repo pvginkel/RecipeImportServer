@@ -15,7 +15,6 @@ import gzip
 import json
 import os
 import re
-import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -28,13 +27,13 @@ from app.app_config import AppSettings
 from comparison import differences, in_dutch, translated_differences
 from grader import Grader
 from kept_cards import KeptCard, golden_page_paths, read_description
+from tasks import ended_task
 from trello_board import Board
 
 _WRITE_MISSING_CARDS = os.environ.get("GOLDEN_WRITE_MISSING_CARDS") == "1"
 
-# How long a draft may take, and how often its task is read meanwhile
+# How long a draft may take
 _DRAFT_DEADLINE_SECONDS = 600.0
-_POLL_SECONDS = 1.0
 
 _CANONICAL = re.compile(r"""<link\b[^>]*\brel=["']canonical["'][^>]*>""", re.I)
 _HREF = re.compile(r"""\bhref=["']([^"']+)["']""", re.I)
@@ -132,13 +131,6 @@ def _draft(client: FlaskClient, token: str, page: Path) -> dict[str, Any]:
     )
 
     assert started.status_code == 202, started.get_data(as_text=True)
-    task_id = (started.json or {})["task_id"]
-    deadline = time.perf_counter() + _DRAFT_DEADLINE_SECONDS
-    while True:
-        status = client.get(f"/api/tasks/{task_id}/status", headers=_bearer(token))
-        assert status.status_code == 200
-        task: dict[str, Any] = status.json or {}
-        if task["status"] in ("completed", "failed", "cancelled"):
-            return task
-        assert time.perf_counter() < deadline, f"{page.name}'s draft is not done"
-        time.sleep(_POLL_SECONDS)
+    return ended_task(
+        client, token, (started.json or {})["task_id"], _DRAFT_DEADLINE_SECONDS
+    )

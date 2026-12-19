@@ -21,6 +21,7 @@ dependencies = [
     "cryptography>=46.0.4,<47",
     "httpx>=0.28.1,<0.29",
     "openai>=3.74.1,<4",
+    "pillow>=13.0.0,<14",
 ]
 
 [project.scripts]

@@ -40,10 +40,12 @@ def register_blueprints(api_bp: Blueprint, app: Flask) -> None:
     if not api_bp._got_registered_once:
         from app.api.app_releases import app_releases_bp
         from app.api.board import board_bp
+        from app.api.cards import cards_bp
         from app.api.drafts import drafts_bp
 
         api_bp.register_blueprint(app_releases_bp)
         api_bp.register_blueprint(board_bp)
+        api_bp.register_blueprint(cards_bp)
         api_bp.register_blueprint(drafts_bp)
 
 
