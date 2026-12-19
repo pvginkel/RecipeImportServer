@@ -45,7 +45,8 @@ slices the build is split into; a slice builds what its `slice.md` asks, within 
 
 The HTTP API the service answers is read by clients this repo does not hold: the app beside it, and
 any other client the design names. The contract is the OpenAPI document the backend serves at
-`/api/docs/openapi.json`, generated from the code's schemas; neither side reads the other's code.
+`/api/docs/openapi.json`, generated from the code's schemas and its routes' docstrings; neither side
+reads the other's code.
 
 Inside the environment, **fix the callers**: no shim, adapter, compatibility route or response field
 that keeps an old shape alive. A slice that changes a route the app calls changes the app's calls in
@@ -121,9 +122,12 @@ again next time.
 
 ## Never hand-edit generated artifacts
 
-The OpenAPI document is generated from the code's schemas: an API change is a change to the schemas
-and their descriptions, never to a copy of the document. The lockfiles, `uv.lock` at the root and
-in `backend/`, change through `uv` (`cexec modern-app uv …`), never by hand.
+The OpenAPI document is generated from the code's schemas and its routes' docstrings: an API change
+is a change to those, never to a copy of the document. Two parts of it have no schema, which
+SpecTree cannot handle there, so the route's docstring is their whole description: the update
+channel `/updates`, whose download answers the APK as a file, and the release upload's multipart
+form. The lockfiles, `uv.lock` at the root and in `backend/`, change through `uv`
+(`cexec modern-app uv …`), never by hand.
 
 ## The architecture model is not a slice's
 

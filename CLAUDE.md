@@ -32,6 +32,7 @@ template-owned file to add app behaviour; use the extension points instead:
 | Need | Put it in |
 |------|-----------|
 | New API endpoints | `backend/app/api/`, registered in `register_blueprints()` in `backend/app/startup.py` |
+| Routes outside `/api`, which the sign-in hook does not guard | `backend/app/api/`, registered in `register_root_blueprints()` in `backend/app/startup.py` |
 | New services | `backend/app/services/`, wired in `backend/app/services/container.py` |
 | CLI commands | `backend/app/startup.py` |
 | Test fixtures | `backend/tests/conftest.py` |

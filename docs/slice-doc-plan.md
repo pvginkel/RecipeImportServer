@@ -26,8 +26,11 @@ what it describes.
    renames or removes a setting changes it; this phase checks that every setting the slice touched
    reads right there, and closes a gap it finds.
 5. **The OpenAPI document**, served at `/api/docs/openapi.json`, is the contract with the app. It is
-   generated from the code's schemas, so it is edited there: a slice that changed an endpoint keeps
-   its schemas' and fields' descriptions right and complete. Never edit a copy of the document.
+   generated from the code's schemas and its routes' docstrings, so it is edited there: a slice
+   that changed an endpoint keeps its schemas' and fields' descriptions and its docstring right and
+   complete, the docstring alone where a part has no schema
+   ([`change-discipline.md`](change-discipline.md), "Never hand-edit generated artifacts"). Never
+   edit a copy of the document.
 6. **`.kubecoder/project.yaml`'s comments** say why each verb is what it is. A slice that changed a
    verb brings its comment along.
 7. **`../RecipeImportClient/README.md`** says what the app is and how it builds and tests. A slice
