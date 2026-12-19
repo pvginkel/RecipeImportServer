@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from app.services.recipe_card import IngredientGroup, RecipeParts, Tip
-from comparison import STEPS_BAR, differences, steps_similarity
+from comparison import STEPS_BAR, amounts, differences, in_dutch, steps_similarity
 from kept_cards import KeptCard, kept_card_paths
 
 _PARTS = RecipeParts(
@@ -118,3 +118,39 @@ class TestStepsBar:
 
     def test_the_same_steps_are_1(self) -> None:
         assert steps_similarity(_PARTS.steps, _PARTS.steps) == 1
+
+
+class TestAmounts:
+    @pytest.mark.parametrize(
+        ("line", "found"),
+        [
+            ("25 gram boter, plus extra om in te vetten", ["25"]),
+            ("1½ eetlepel olie", ["1½"]),
+            ("½ liter bouillon", ["½"]),
+            ("2,5 dl room", ["2,5"]),
+            ("2-3 teentjes knoflook (25 gram)", ["2", "3", "25"]),
+            ("Nootmuskaat, naar smaak", []),
+        ],
+    )
+    def test_are_the_lines_numbers_in_their_order(
+        self, line: str, found: list[str]
+    ) -> None:
+        assert amounts(line) == found
+
+
+class TestInDutch:
+    @pytest.mark.parametrize(
+        ("html", "dutch"),
+        [
+            ('<html lang="nl" class="page">', True),
+            ("<html data-theme=light lang=nl-NL>", True),
+            ('<html class="no-js" lang="en-GB">', False),
+            ('<html xml:lang="de">', False),
+        ],
+    )
+    def test_is_judged_by_the_html_lang(self, html: str, dutch: bool) -> None:
+        assert in_dutch(f"<!DOCTYPE html>{html}<head></head></html>") is dutch
+
+    def test_refuses_a_page_that_names_no_language(self) -> None:
+        with pytest.raises(ValueError, match="names no language"):
+            in_dutch("<html><body lang='nl'></body></html>")

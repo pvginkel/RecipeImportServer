@@ -3,7 +3,8 @@
 Every page in the golden folder is sent to the draft route, gzipped, with its
 canonical link, by a holder of the user role, and its task is read at the task
 status route until it ends. The draft is compared with the page's kept card by
-field (``comparison.py``), and its list is one of the test board's. A page
+field (``comparison.py``), a page not in Dutch with the grader's verdicts on its
+lines (``grader.py``), and its list is one of the test board's. A page
 without its kept card fails. Run with ``GOLDEN_WRITE_MISSING_CARDS=1``, the
 check first writes such a page's card beside it from the draft, in the kept
 cards' shape, for a person to read and keep; the page is checked on the next
@@ -22,8 +23,10 @@ from typing import Any
 import pytest
 from flask.testing import FlaskClient
 
+from app.app import App
 from app.app_config import AppSettings
-from comparison import differences
+from comparison import differences, in_dutch, translated_differences
+from grader import Grader
 from kept_cards import KeptCard, golden_page_paths, read_description
 from trello_board import Board
 
@@ -49,6 +52,7 @@ class TestDrafts:
     def test_the_draft_is_the_pages_kept_card(
         self,
         page: Path,
+        oidc_app: App,
         oidc_client: FlaskClient,
         generate_test_jwt: Callable[..., str],
         board: Board,
@@ -74,7 +78,14 @@ class TestDrafts:
             )
         assert draft["list"] in board.open_list_names()
         kept = KeptCard.read(card)
-        found = differences(kept.parts, kept.picture, drafted, draft["picture"])
+        html = page.read_bytes().decode("utf-8")
+        if in_dutch(html):
+            found = differences(kept.parts, kept.picture, drafted, draft["picture"])
+        else:
+            grader = Grader(oidc_app.container.openai_service())
+            found = translated_differences(
+                kept.parts, kept.picture, drafted, draft["picture"], grader
+            )
         assert not found, f"{page.stem}'s draft differs from its kept card:\n" + (
             "\n".join(str(difference) for difference in found)
         )
