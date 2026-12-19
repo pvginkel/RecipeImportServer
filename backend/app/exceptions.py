@@ -79,3 +79,20 @@ class ValidationException(BusinessLogicException):
 
     def __init__(self, message: str) -> None:
         super().__init__(message, error_code="VALIDATION_FAILED")
+
+
+class NotConfiguredException(BusinessLogicException):
+    """Exception raised when the service lacks the settings an operation needs."""
+
+    def __init__(self, operation: str, missing: list[str]) -> None:
+        self.operation = operation
+        self.missing = missing
+        message = f"Cannot {operation} because {describe_unset(missing)}"
+        super().__init__(message, error_code="NOT_CONFIGURED")
+
+
+def describe_unset(settings: list[str]) -> str:
+    """Say that the settings are not set: ``"A and B are not set"``."""
+    if len(settings) == 1:
+        return f"{settings[0]} is not set"
+    return f"{', '.join(settings[:-1])} and {settings[-1]} are not set"

@@ -5,11 +5,12 @@ infrastructure configuration in config.py.
 """
 
 from pathlib import Path
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from app.config import dump_config_for_logging
+from app.config import Sensitive, dump_config_for_logging
 
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
@@ -31,6 +32,16 @@ class AppEnvironment(BaseSettings):
         default=_DEFAULT_APP_RELEASE_DIR,
         description="Directory the app's releases are kept in, one APK per version code",
     )
+    TRELLO_API_KEY: str | None = Field(
+        default=None, description="Trello API key of the service's Trello member"
+    )
+    TRELLO_TOKEN: str | None = Field(
+        default=None, description="Trello token of the service's Trello member"
+    )
+    TRELLO_BOARD_ID: str | None = Field(
+        default=None,
+        description="Id of the Trello board the recipe cards go on; no default",
+    )
 
 
 class AppSettings(BaseModel):
@@ -43,6 +54,11 @@ class AppSettings(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     app_release_dir: Path = _DEFAULT_APP_RELEASE_DIR
+    # Unset (None), the service reaches no board: Trello's readiness check
+    # reports it disabled, and what needs the board refuses
+    trello_api_key: Annotated[str | None, Sensitive] = None
+    trello_token: Annotated[str | None, Sensitive] = None
+    trello_board_id: str | None = None
 
     def dump_for_logging(self) -> dict[str, str]:
         """Every setting, for the boot log, with the Sensitive ones as ``***``."""
@@ -55,4 +71,10 @@ class AppSettings(BaseModel):
         """Load app settings from environment variables."""
         if env is None:
             env = AppEnvironment()
-        return cls(app_release_dir=env.APP_RELEASE_DIR)
+        # An empty variable, such as an empty secret, is an unset one
+        return cls(
+            app_release_dir=env.APP_RELEASE_DIR,
+            trello_api_key=env.TRELLO_API_KEY or None,
+            trello_token=env.TRELLO_TOKEN or None,
+            trello_board_id=env.TRELLO_BOARD_ID or None,
+        )

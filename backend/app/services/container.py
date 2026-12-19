@@ -15,6 +15,7 @@ from app.services.oidc_client_service import OidcClientService
 from app.services.sse_connection_manager import SSEConnectionManager
 from app.services.task_service import TaskService
 from app.services.testing_service import TestingService
+from app.services.trello_service import TrelloService
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
 from app.utils.temp_file_manager import TempFileManager
 
@@ -102,6 +103,17 @@ class ServiceContainer(containers.DeclarativeContainer):
         AppReleaseService,
         release_dir=app_config.provided.app_release_dir,
     )
+
+    # The recipe board on Trello. Built at startup, so that its readiness
+    # check is registered before the first probe.
+    trello_service = providers.Singleton(
+        TrelloService,
+        api_key=app_config.provided.trello_api_key,
+        token=app_config.provided.trello_token,
+        board_id=app_config.provided.trello_board_id,
+        health_service=health_service,
+    )
+    register_for_background_startup(lambda c: c.trello_service())
 
 
 def start_background_services(container: Any) -> None:

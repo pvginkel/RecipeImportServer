@@ -14,10 +14,17 @@ Hook points called by CLI command handlers:
 
 from __future__ import annotations
 
+import logging
+
 import click
 from flask import Blueprint, Flask
+from flask.wrappers import Response
 
+from app.exceptions import NotConfiguredException
 from app.services.container import ServiceContainer
+from app.utils.flask_error_handlers import build_error_response
+
+logger = logging.getLogger(__name__)
 
 
 def create_container() -> ServiceContainer:
@@ -32,13 +39,24 @@ def register_blueprints(api_bp: Blueprint, app: Flask) -> None:
     # test: register the children once.
     if not api_bp._got_registered_once:
         from app.api.app_releases import app_releases_bp
+        from app.api.board import board_bp
 
         api_bp.register_blueprint(app_releases_bp)
+        api_bp.register_blueprint(board_bp)
 
 
 def register_error_handlers(app: Flask) -> None:
     """Register app-specific error handlers."""
-    pass
+
+    @app.errorhandler(NotConfiguredException)
+    def handle_not_configured(error: NotConfiguredException) -> tuple[Response, int]:
+        logger.warning("Not configured: %s", error.message)
+        return build_error_response(
+            error.message,
+            {"message": "The service is not configured for this operation"},
+            code=error.error_code,
+            status_code=503,
+        )
 
 
 def register_root_blueprints(app: Flask) -> None:
