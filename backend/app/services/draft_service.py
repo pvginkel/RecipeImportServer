@@ -44,10 +44,11 @@ A page in Dutch keeps its words: write the title, the ingredients, the steps \
 and the tips exactly as the page words them, its slips and typos included. \
 Do not correct, rephrase, shorten, complete or merge anything.
 
-A page not in Dutch is translated into Dutch, every part of it, its headings \
-included, as a Dutch recipe site would word it, and its title word for word \
+A page not in Dutch is translated into Dutch, every part of it, as a Dutch \
+recipe site would word it, and its title and its headings word for word \
 where Dutch allows, in the order of the page's words, such as Appel- en \
-bramencrumble for Apple and blackberry crumble. Every amount is then in \
+bramencrumble for Apple and blackberry crumble and Recepttips for Recipe \
+tips. Every amount is then in \
 grams and millilitres alone: where the page gives a metric amount beside \
 another, such as 25g/1oz, keep the metric one and drop the other; convert \
 ounces, pounds, cups, fluid ounces and pints to grams or millilitres. \
