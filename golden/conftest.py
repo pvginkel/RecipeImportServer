@@ -67,20 +67,19 @@ def pytest_sessionstart(session: pytest.Session) -> None:
             returncode=1,
         )
 
-    model = AppSettings().openai_model
-    try:
-        with openai.OpenAI(
-            api_key=openai_api_key, timeout=10.0, max_retries=0
-        ) as client:
-            client.models.retrieve(model)
-    except openai.APIError as exc:
-        pytest.exit(
-            f"OpenAI cannot be reached, or refuses OPENAI_API_KEY_SECRET for the "
-            f"model {model}: {exc}. Check that api.openai.com answers from here, "
-            "and that the key is the one the environment's openai-api-key secret "
-            "holds.",
-            returncode=1,
-        )
+    settings = AppSettings()
+    with openai.OpenAI(api_key=openai_api_key, timeout=10.0, max_retries=0) as client:
+        for model in (settings.openai_model, settings.openai_photos_model):
+            try:
+                client.models.retrieve(model)
+            except openai.APIError as exc:
+                pytest.exit(
+                    f"OpenAI cannot be reached, or refuses OPENAI_API_KEY_SECRET "
+                    f"for the model {model}: {exc}. Check that api.openai.com "
+                    "answers from here, and that the key is the one the "
+                    "environment's openai-api-key secret holds.",
+                    returncode=1,
+                )
     session.config.stash[_OPENAI_API_KEY] = openai_api_key
 
     try:

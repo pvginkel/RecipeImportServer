@@ -5,7 +5,7 @@ import pytest
 from app.app_config import AppEnvironment, AppSettings
 
 _TRELLO_VARIABLES = ["TRELLO_API_KEY", "TRELLO_TOKEN", "TRELLO_BOARD_ID"]
-_OPENAI_VARIABLES = ["OPENAI_API_KEY", "OPENAI_MODEL"]
+_OPENAI_VARIABLES = ["OPENAI_API_KEY", "OPENAI_MODEL", "OPENAI_PHOTOS_MODEL"]
 
 
 @pytest.fixture
@@ -71,19 +71,22 @@ class TestAppSettings:
     ):
         environment.setenv("OPENAI_API_KEY", "an-openai-key")
         environment.setenv("OPENAI_MODEL", "a-model")
+        environment.setenv("OPENAI_PHOTOS_MODEL", "a-photos-model")
 
         settings = _load()
 
         assert settings.openai_api_key == "an-openai-key"
         assert settings.openai_model == "a-model"
+        assert settings.openai_photos_model == "a-photos-model"
 
-    def test_load_leaves_the_key_unset_and_the_model_gpt_6_luna(
+    def test_load_leaves_the_key_unset_and_the_models_their_defaults(
         self, environment: pytest.MonkeyPatch
     ):
         settings = _load()
 
         assert settings.openai_api_key is None
         assert settings.openai_model == "gpt-6-luna"
+        assert settings.openai_photos_model == "gpt-6.3-astra"
 
     def test_load_takes_an_empty_openai_variable_as_unset(
         self, environment: pytest.MonkeyPatch
@@ -95,11 +98,17 @@ class TestAppSettings:
 
         assert settings.openai_api_key is None
         assert settings.openai_model == "gpt-6-luna"
+        assert settings.openai_photos_model == "gpt-6.3-astra"
 
     def test_the_boot_log_masks_the_openai_key(self):
-        settings = AppSettings(openai_api_key="an-openai-key", openai_model="a-model")
+        settings = AppSettings(
+            openai_api_key="an-openai-key",
+            openai_model="a-model",
+            openai_photos_model="a-photos-model",
+        )
 
         dump = settings.dump_for_logging()
 
         assert dump["openai_api_key"] == "***"
         assert dump["openai_model"] == "'a-model'"
+        assert dump["openai_photos_model"] == "'a-photos-model'"

@@ -615,6 +615,7 @@ def _service(container, given: dict[str, str]) -> DraftService:
         openai_service=OpenAIService(
             api_key=given.get("openai_api_key"),
             model="gpt-6-luna",
+            photos_model="gpt-6.3-astra",
             health_service=health_service,
         ),
         trello_service=TrelloService(

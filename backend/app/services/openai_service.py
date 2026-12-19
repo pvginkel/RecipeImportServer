@@ -27,17 +27,24 @@ _PHOTO_DETAIL: ImageDetail = "original"
 
 
 class OpenAIService:
-    """Calls OpenAI with the service's key, on the model the settings name.
+    """Calls OpenAI with the service's key, on the models the settings name.
+
+    A call with photos goes to the photos model, any other to the model.
 
     Without the key the service calls nothing: its readiness check reports
     OpenAI as disabled, and each call refuses, naming the key.
     """
 
     def __init__(
-        self, api_key: str | None, model: str, health_service: HealthService
+        self,
+        api_key: str | None,
+        model: str,
+        photos_model: str,
+        health_service: HealthService,
     ) -> None:
         self.api_key = api_key
         self.model = model
+        self.photos_model = photos_model
         # Not critical: the release channel and the board's lists serve
         # without OpenAI
         health_service.register_check("openai", self.check_readiness, critical=False)
@@ -58,8 +65,9 @@ class OpenAIService:
         """The model's answer to text and photos, JSON that follows schema (structured outputs).
 
         Each photo is a caption and a JPEG the model sees, after the text, in
-        their order. OpenAI is asked to store nothing of the call: the service
-        reads none back, and a photo is kept nowhere.
+        their order; with photos, the photos model answers. OpenAI is asked to
+        store nothing of the call: the service reads none back, and a photo is
+        kept nowhere.
 
         Raises:
             NotConfiguredException: If the key is not set
@@ -74,7 +82,7 @@ class OpenAIService:
                 api_key=self.api_key, timeout=REQUEST_TIMEOUT_SECONDS
             ) as client:
                 response = client.responses.create(
-                    model=self.model,
+                    model=self.photos_model if photos else self.model,
                     instructions=instructions,
                     input=[_message(text, photos)],
                     store=False,

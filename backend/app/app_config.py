@@ -18,6 +18,7 @@ _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 _DEFAULT_APP_RELEASE_DIR = _PROJECT_ROOT / "tmp" / "app-releases"
 
 _DEFAULT_OPENAI_MODEL = "gpt-6-luna"
+_DEFAULT_OPENAI_PHOTOS_MODEL = "gpt-6.3-astra"
 
 
 class AppEnvironment(BaseSettings):
@@ -48,7 +49,12 @@ class AppEnvironment(BaseSettings):
         default=None, description="OpenAI API key the drafts are written with"
     )
     OPENAI_MODEL: str = Field(
-        default=_DEFAULT_OPENAI_MODEL, description="OpenAI model that writes the drafts"
+        default=_DEFAULT_OPENAI_MODEL,
+        description="OpenAI model that writes the drafts from recipe pages",
+    )
+    OPENAI_PHOTOS_MODEL: str = Field(
+        default=_DEFAULT_OPENAI_PHOTOS_MODEL,
+        description="OpenAI model that writes the drafts from photos of paper recipes",
     )
 
 
@@ -71,6 +77,7 @@ class AppSettings(BaseModel):
     # reports it disabled, and asking for a draft refuses
     openai_api_key: Annotated[str | None, Sensitive] = None
     openai_model: str = _DEFAULT_OPENAI_MODEL
+    openai_photos_model: str = _DEFAULT_OPENAI_PHOTOS_MODEL
 
     def dump_for_logging(self) -> dict[str, str]:
         """Every setting, for the boot log, with the Sensitive ones as ``***``."""
@@ -91,4 +98,5 @@ class AppSettings(BaseModel):
             trello_board_id=env.TRELLO_BOARD_ID or None,
             openai_api_key=env.OPENAI_API_KEY or None,
             openai_model=env.OPENAI_MODEL or _DEFAULT_OPENAI_MODEL,
+            openai_photos_model=env.OPENAI_PHOTOS_MODEL or _DEFAULT_OPENAI_PHOTOS_MODEL,
         )

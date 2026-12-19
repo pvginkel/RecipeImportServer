@@ -123,6 +123,7 @@ class ServiceContainer(containers.DeclarativeContainer):
         OpenAIService,
         api_key=app_config.provided.openai_api_key,
         model=app_config.provided.openai_model,
+        photos_model=app_config.provided.openai_photos_model,
         health_service=health_service,
     )
     register_for_background_startup(lambda c: c.openai_service())

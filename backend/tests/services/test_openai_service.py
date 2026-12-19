@@ -15,7 +15,10 @@ from app.services.openai_service import OpenAIService
 
 def _service(container, api_key: str | None) -> OpenAIService:
     return OpenAIService(
-        api_key=api_key, model="gpt-6-luna", health_service=container.health_service()
+        api_key=api_key,
+        model="gpt-6-luna",
+        photos_model="gpt-6.3-astra",
+        health_service=container.health_service(),
     )
 
 
@@ -58,15 +61,19 @@ class TestOpenAIService:
             "detail": "OPENAI_API_KEY is not set",
         }
 
-    def test_the_service_takes_the_model_the_settings_name(
+    def test_the_service_takes_the_models_the_settings_name(
         self, test_app_settings: AppSettings, test_settings: Settings
     ):
-        settings = test_app_settings.model_copy(update={"openai_model": "a-model"})
+        settings = test_app_settings.model_copy(
+            update={"openai_model": "a-model", "openai_photos_model": "a-photos-model"}
+        )
         app = create_app(
             test_settings, app_settings=settings, skip_background_services=True
         )
         try:
-            assert app.container.openai_service().model == "a-model"
+            service = app.container.openai_service()
+            assert service.model == "a-model"
+            assert service.photos_model == "a-photos-model"
         finally:
             app.container.lifecycle_coordinator().shutdown()
 

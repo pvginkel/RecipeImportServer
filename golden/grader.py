@@ -1,12 +1,12 @@
 """The grader: the model judges a translated page's draft against its kept card.
 
 A page not in Dutch is translated anew on every draft, its lines worded
-otherwise each time. The grader is the model the app is set to, on the app's
-key: it is given each line of the kept card beside the draft's line in its
-place, its title, its ingredient lines and its groups' and tips' headings, and
-answers by a JSON schema (structured outputs), a verdict per line, whether the
-two are the same dish, the same ingredient, the same group or the same tip,
-the wording free.
+otherwise each time. The grader is the model the app writes a page's draft
+with, on the app's key, whichever model wrote the draft: it is given each line
+of the kept card beside the draft's line in its place, its title, its
+ingredient lines and its groups' and tips' headings, and answers by a JSON
+schema (structured outputs), a verdict per line, whether the two are the same
+dish, the same ingredient, the same group or the same tip, the wording free.
 """
 
 import json
