@@ -16,9 +16,9 @@ image `recipe-import-server`, and a commit pinning it into `../RecipeImportDeplo
 the new one is ready. There is one stage, prd, and no dev instance, so there is no devlock.
 
 So this phase proves the slice here first, the gates, the live draft check where the slice needs
-it, and the dev stack, then pushes in the order of step 3 and checks the deployed service in step 4. The service's name is
-RecipeImportDeploy's (`host:` in its `config/prd/values.yaml`): every step reads it from there, and
-it is never written in this public repo.
+it, and the dev stack, then pushes in the order of step 3 and checks the deployed service in step 4.
+The service's name is RecipeImportDeploy's (`host:` in its `config/prd/values.yaml`): every step
+reads it from there, and it is never written in this public repo.
 
 **A push of `../RecipeImportClient`'s `main` releases the app**: its Jenkins job,
 `RecipeImportClient` (its `Jenkinsfile`), runs the app's suite, builds the release APK at the build
@@ -46,7 +46,7 @@ verdicts; otherwise run them again first.
 ```bash
 cd /work/RecipeImportServer
 kc project build    # client: ./gradlew assembleRelease, unsigned, with Android Lint's fatal checks
-kc project test     # backend and golden: pytest, with no OpenAI; golden-live: no test (1.1); client: ./gradlew testReleaseUnitTest, JVM only
+kc project test     # backend, golden: pytest; golden-live: no test (1.1); client: testReleaseUnitTest, JVM
 kc project lint     # root: ruff, and arch-validate; backend: ruff, mypy, vulture; golden: ruff, mypy
 ```
 
