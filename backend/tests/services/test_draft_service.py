@@ -43,7 +43,6 @@ def _answer(**update: Any) -> dict[str, Any]:
             {"heading": "Benodigdheden", "ingredients": ["staafmixer"]}
         ],
         "steps": ["Snipper de ui.", "Kook de soep."],
-        "tips": [{"heading": "Variatie", "paragraphs": ["Met room."]}],
         "picture": "https://recepten.example.com/img/soep.jpg",
         "list": "Soep",
     }
@@ -131,14 +130,20 @@ class TestAnswerSchema:
             "ingredients",
             "ingredient_groups",
             "steps",
-            "tips",
             "picture",
             "list",
         ]
+        assert list(schema["properties"]) == schema["required"]
         assert schema["additionalProperties"] is False
         for definition in schema["$defs"].values():
             assert definition["required"] == list(definition["properties"])
             assert definition["additionalProperties"] is False
+
+    def test_asks_for_no_tips(self):
+        schema = answer_schema(_LISTS)
+
+        assert "tips" not in schema["properties"]
+        assert list(schema["$defs"]) == ["IngredientGroup"]
 
     def test_an_unknown_course_time_or_picture_is_null(self):
         properties = answer_schema(_LISTS)["properties"]
@@ -157,13 +162,11 @@ class TestReadAnswer:
         assert draft.description == (
             "Voorgerecht voor 4 personen ca. 30 min.\n\n"
             "# Ingrediënten\n\n"
-            "* 1 ui.\n* ½ liter bouillon.\n\n"
+            "* 1 ui.\n* ½ l bouillon.\n\n"
             "## Benodigdheden\n\n"
             "* Staafmixer.\n\n"
             "# Bereiden\n\n"
-            "Snipper de ui.\n\nKook de soep.\n\n"
-            "# Variatie\n\n"
-            "Met room."
+            "Snipper de ui.\n\nKook de soep."
         )
 
     def test_a_relative_picture_is_the_pages(self):
@@ -213,6 +216,12 @@ class TestReadAnswer:
                 id="no steps",
             ),
             pytest.param(json.dumps(_answer(rating=4)), id="a field of its own"),
+            pytest.param(
+                json.dumps(
+                    _answer(tips=[{"heading": "Variatie", "paragraphs": ["Met room."]}])
+                ),
+                id="tips",
+            ),
         ],
     )
     def test_refuses_an_answer_not_by_the_schema(self, answer: str):

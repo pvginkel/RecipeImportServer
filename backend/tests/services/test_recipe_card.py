@@ -75,9 +75,9 @@ class TestWriteDescription:
             "\n"
             "# Ingrediënten\n"
             "\n"
-            "* 250 gram bloem.\n"
+            "* 250 g bloem.\n"
             "* 2 eieren.\n"
-            "* ½ liter melk.\n"
+            "* ½ l melk.\n"
             "\n"
             "## Voor de vulling\n"
             "\n"
@@ -147,18 +147,18 @@ class TestWriteDescription:
         ("amount", "written"),
         [
             ("0.5 bosje", "½ bosje"),
-            ("0,25 liter", "¼ liter"),
-            ("0.75 theelepel", "¾ theelepel"),
+            ("0,25 liter", "¼ l"),
+            ("0.75 theelepel", "¾ tl"),
             ("0.33 ui", "⅓ ui"),
             ("0.67 komkommer", "⅔ komkommer"),
             ("0.17 kool", "⅙ kool"),
             ("0.83 meloen", "⅚ meloen"),
-            ("1,5 liter", "1½ liter"),
-            ("2.25 kilo", "2¼ kilo"),
-            ("1.5-2 eetlepels", "1½-2 eetlepels"),
+            ("1,5 liter", "1½ l"),
+            ("2.25 kilo", "2¼ kg"),
+            ("1.5-2 eetlepels", "1½-2 el"),
             # No fraction stands for these decimals: they are kept
-            ("0.125 gram", "0.125 gram"),
-            ("2.4 kilo", "2.4 kilo"),
+            ("0.125 gram", "0.125 g"),
+            ("2.4 kilo", "2.4 kg"),
         ],
     )
     def test_writes_an_ingredients_decimals_as_fractions(
@@ -167,6 +167,95 @@ class TestWriteDescription:
         parts = _parts(ingredients=[f"{amount} saffraan"])
 
         assert _ingredient_lines(parts) == [f"* {written} saffraan."]
+
+    @pytest.mark.parametrize(
+        ("ingredient", "written"),
+        [
+            ("500 gram bloem", "500 g bloem"),
+            ("1 kilogram aardappels", "1 kg aardappels"),
+            ("1 kilo aardappels (kruimig)", "1 kg aardappels (kruimig)"),
+            ("350 milliliter melk", "350 ml melk"),
+            ("1 liter druivensap", "1 l druivensap"),
+            ("2 deciliter room", "2 dl room"),
+            ("4 centiliter rum", "4 cl rum"),
+            ("1 eetlepel boter", "1 el boter"),
+            ("3 eetlepels boter of margarine", "3 el boter of margarine"),
+            ("1 theelepel kurkuma", "1 tl kurkuma"),
+            ("2 theelepels kaneelpoeder", "2 tl kaneelpoeder"),
+            ("½ liter melk", "½ l melk"),
+            ("¼ theelepel zout", "¼ tl zout"),
+            ("1½ eetlepel olie", "1½ el olie"),
+            ("0.5 liter bouillon", "½ l bouillon"),
+            ("1-2 eetlepels honing", "1-2 el honing"),
+            ("2 teentjes knoflook (10 gram)", "2 teentjes knoflook (10 g)"),
+            ("250 gram bloem en 1 theelepel zout", "250 g bloem en 1 tl zout"),
+        ],
+    )
+    def test_abbreviates_a_unit_after_an_amount(self, ingredient: str, written: str):
+        parts = _parts(
+            ingredients=[ingredient],
+            ingredient_groups=[
+                IngredientGroup(heading="Voor de saus", ingredients=[ingredient])
+            ],
+        )
+
+        assert _ingredient_lines(parts) == [f"* {written}.", f"* {written}."]
+
+    @pytest.mark.parametrize(
+        "ingredient",
+        [
+            # No amount before the unit
+            "Gram saffraan",
+            "Een paar gram saffraan",
+            "Zout, een theelepel",
+            "Bereidingstijd: 10 minuten",
+            # Not the unit's whole word
+            "2 literflessen water",
+            "1 kilootje aardappels",
+            # Already abbreviated
+            "500 g bloem",
+            "1 kg aardappels",
+            "2 tl kaneel",
+            "1 el. olie",
+            "400 gr gehakt",
+            # Not one space after the amount
+            "500gram bloem",
+        ],
+    )
+    def test_leaves_a_unit_not_after_an_amount_or_abbreviated(self, ingredient: str):
+        assert _ingredient_lines(_parts(ingredients=[ingredient])) == [
+            f"* {ingredient}."
+        ]
+
+    def test_abbreviates_no_unit_in_the_steps_or_the_tips(self):
+        parts = _parts(
+            steps=["Kook 1 liter water met 2 eetlepels zout."],
+            tips=[Tip(heading="Variatie", paragraphs=["Strooi er 50 gram kaas over."])],
+        )
+
+        assert write_description(parts).endswith(
+            "# Bereiden\n"
+            "\n"
+            "Kook 1 liter water met 2 eetlepels zout.\n"
+            "\n"
+            "# Variatie\n"
+            "\n"
+            "Strooi er 50 gram kaas over."
+        )
+
+    def test_writes_its_own_bullets_again_as_they_are(self):
+        ingredients = [
+            "1 kilo aardappels (kruimig)",
+            "0.5 liter melk",
+            "3 eetlepels boter",
+            "2 teentjes knoflook (10 gram)",
+            "zout",
+        ]
+        written = _ingredient_lines(_parts(ingredients=ingredients))
+
+        again = _parts(ingredients=[line[2:-1] for line in written])
+
+        assert _ingredient_lines(again) == written
 
     def test_each_group_has_a_heading_of_its_own(self):
         parts = _parts(
@@ -207,7 +296,7 @@ class TestWriteDescription:
             ],
         )
 
-        assert "# Ingrediënten\n\n## Voor het deeg\n\n* 200 gram bloem.\n\n" in (
+        assert "# Ingrediënten\n\n## Voor het deeg\n\n* 200 g bloem.\n\n" in (
             write_description(parts)
         )
 

@@ -1,6 +1,7 @@
 """A recipe's parts, and the template that writes a card's description from them.
 
-The description is today's boodschappen.nl card, to the byte:
+The description is today's boodschappen.nl card, to the byte, but for its
+units, which it abbreviates:
 
 - the first line is ``<Course> voor N personen ca. M min.``: ``persoon`` for
   one, the time dropped when it is unknown, the course ``Hoofdgerecht`` when it
@@ -13,8 +14,11 @@ The description is today's boodschappen.nl card, to the byte:
 - each tip as ``# <heading>`` and its paragraphs.
 
 A bullet opens on a capital and ends on one full stop, its decimals written as
-fractions. Every part is one line, its runs of whitespace one space, and a
-blank line parts the blocks.
+fractions and each unit after an amount abbreviated: ``1 kilo aardappels`` is
+``1 kg aardappels``, and gram, kilogram, milliliter, liter, deciliter,
+centiliter, eetlepel and theelepel are g, kg, ml, l, dl, cl, el and tl. Every
+part is one line, its runs of whitespace one space, and a blank line parts the
+blocks.
 """
 
 import re
@@ -36,6 +40,23 @@ _FRACTIONS = {
 }
 _DECIMAL = re.compile(r"([0-9]+)[.,]([0-9]+)")
 
+# The units a bullet abbreviates, each as its abbreviation, where the word
+# follows an amount, a digit or a fraction, and one space: 3 eetlepels is 3 el
+_ABBREVIATIONS = {
+    "gram": "g",
+    "kilogram": "kg",
+    "kilo": "kg",
+    "milliliter": "ml",
+    "liter": "l",
+    "deciliter": "dl",
+    "centiliter": "cl",
+    "eetlepel": "el",
+    "eetlepels": "el",
+    "theelepel": "tl",
+    "theelepels": "tl",
+}
+_UNIT = re.compile(r"(?<=[0-9½¼¾⅓⅔⅙⅚] )(?P<unit>" + "|".join(_ABBREVIATIONS) + r")\b")
+
 
 class IngredientGroup(BaseModel):
     """Ingredients under a heading of their own, such as "Voor de saus"."""
@@ -55,12 +76,12 @@ class Tip(BaseModel):
     paragraphs: list[str]
 
 
-class RecipeParts(BaseModel):
-    """A recipe as a card holds it, but for its picture and its list.
+class Recipe(BaseModel):
+    """A recipe as a card holds it, but for its tips, its picture and its list.
 
-    The title is the card's name; the description is written from the rest.
-    Every field is required and no other is allowed, as a JSON schema for the
-    model's structured outputs must have it.
+    A page's draft is this: the page's tips are left off its card. Every field
+    is required and no other is allowed, as a JSON schema for the model's
+    structured outputs must have it.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -75,6 +96,15 @@ class RecipeParts(BaseModel):
     ingredients: list[str]
     ingredient_groups: list[IngredientGroup]
     steps: list[str]
+
+
+class RecipeParts(Recipe):
+    """A recipe as a card holds it, but for its picture and its list.
+
+    The title is the card's name; the description is written from the rest.
+    """
+
+    # Under the steps, each under its own heading
     tips: list[Tip]
 
 
@@ -109,7 +139,7 @@ def _bullets(ingredients: list[str]) -> str:
 
 
 def _ingredient(ingredient: str) -> str:
-    text = _capitalised(_with_fractions(_one_line(ingredient)))
+    text = _capitalised(_abbreviated(_with_fractions(_one_line(ingredient))))
     return f"{text.rstrip('.')}."
 
 
@@ -121,6 +151,10 @@ def _with_fractions(text: str) -> str:
         return ("" if whole == "0" else whole) + _FRACTIONS[decimals]
 
     return _DECIMAL.sub(fraction, text)
+
+
+def _abbreviated(text: str) -> str:
+    return _UNIT.sub(lambda match: _ABBREVIATIONS[match["unit"]], text)
 
 
 def _capitalised(text: str) -> str:

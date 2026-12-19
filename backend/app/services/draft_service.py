@@ -6,7 +6,8 @@ removed, and each ``<svg>`` emptied; the rest of the page, its JSON-LD
 included, goes to the model. In one call the model fills in the recipe's parts
 by a JSON schema (structured outputs), names the picture among the page's own,
 and picks the list among the board's, which the schema names. The template
-writes the card's description from the parts.
+writes the card's description from the parts. The page's tips are left off the
+card: the schema has no part for them.
 """
 
 import re
@@ -21,7 +22,7 @@ from app.schemas.draft_schema import DraftSchema
 from app.schemas.task_schema import TaskStartResponse
 from app.services.base_task import BaseTask, ProgressHandle
 from app.services.openai_service import OpenAIService
-from app.services.recipe_card import RecipeParts, write_description
+from app.services.recipe_card import Recipe, RecipeParts, write_description
 from app.services.task_service import TaskService
 from app.services.trello_service import TrelloService
 
@@ -40,21 +41,26 @@ link it was read from comes before it. Answer with the recipe's parts by the \
 JSON schema. A fixed template writes the card from them, so give each part's \
 text alone, without Markdown, numbers or bullets.
 
-A page in Dutch keeps its words: write the title, the ingredients, the steps \
-and the tips exactly as the page words them, its slips and typos included. \
-Do not correct, rephrase, shorten, complete or merge anything.
+The card holds the recipe alone. The page's tips, its variations, its advice \
+on making the recipe ahead or keeping it, and the like are left off the card: \
+give them in no part, and do not fold them into the steps.
+
+A page in Dutch keeps its words: write the title, the ingredients and the \
+steps exactly as the page words them, its slips and typos included. Do not \
+correct, rephrase, shorten, complete or merge anything. Splitting a \
+preparation the page runs on as one block into its steps, as the steps part \
+below says, changes none of its words: do it.
 
 A page not in Dutch is translated into Dutch, every part of it, as a Dutch \
 recipe site would word it, and its title and its headings word for word \
 where Dutch allows, in the order of the page's words, such as Appel- en \
-bramencrumble for Apple and blackberry crumble and Recepttips for Recipe \
-tips. Every amount is then in grams and millilitres alone: where the page \
-gives a metric amount beside another, such as 25g/1oz, keep the metric one \
-and drop the other; convert ounces, pounds, cups, fluid ounces and pints to \
-grams or millilitres. Teaspoons and tablespoons stay spoons, theelepels and \
-eetlepels. Write the units out as a Dutch recipe site does, such as 25 gram \
-boter, 350 milliliter melk and 2 eetlepels olie, and temperatures in degrees \
-Celsius.
+bramencrumble for Apple and blackberry crumble and Voor de vulling for For \
+the filling. Every amount is then in grams and millilitres alone: where the \
+page gives a metric amount beside another, such as 25g/1oz, keep the metric \
+one and drop the other; convert ounces, pounds, cups, fluid ounces and pints \
+to grams or millilitres. Teaspoons and tablespoons stay spoons. Write the \
+units abbreviated, as the card does, such as 25 g boter, 350 ml melk, 1 tl \
+kaneel and 2 el olie, and temperatures in degrees Celsius.
 
 The parts:
 - title: the recipe's name, as the page's heading shows it.
@@ -79,13 +85,11 @@ lists the page gives beside its ingredients, such as its equipment and its \
 times, are groups too, under the page's own heading, such as Benodigdheden or \
 Tijden, one item a line as the page words it, such as "Bereidingstijd: 10 \
 minuten". A heading the page gives nothing under is no group.
-- steps: the preparation's steps in order, one paragraph each as the page \
-parts them, without their numbers.
-- tips: each section of advice the page gives about the recipe apart from its \
-ingredients and its steps, such as a tip, a variation, or how to make it ahead \
-or keep it, under its heading as the page words it, such as Bereidingstip or \
-Variatie, its paragraphs as the page parts them. No tip the page does not \
-give.
+- steps: the preparation's steps in order, one paragraph each, without their \
+numbers: as the page parts them, and where the page runs its preparation on \
+as one block, that block split into its steps, each the sentence or the few \
+sentences of one stage of the work, in the page's words, nothing reworded, \
+dropped or added.
 - picture: the absolute link of the recipe's own picture, the photo of the \
 dish: the first link in the JSON-LD's image that names a picture, skipping an \
 empty one; otherwise the page's own main picture of the dish. Null where the \
@@ -96,8 +100,8 @@ kind of dish. Always exactly one, even where none fits perfectly.
 """
 
 
-class _Answer(RecipeParts):
-    """The model's answer: the recipe's parts, its picture and its list."""
+class _Answer(Recipe):
+    """The model's answer: the recipe, its tips left off, its picture and its list."""
 
     picture: str | None
     list: str
@@ -214,21 +218,25 @@ def read_answer(answer: str, link: str, lists: list[str]) -> DraftSchema:
             on one of the lists, with a picture that is a link
     """
     try:
-        parts = _Answer.model_validate_json(answer)
+        drafted = _Answer.model_validate_json(answer)
     except ValidationError as exc:
         raise ExternalServiceException(
             _OPERATION, f"OpenAI answered no draft by the schema: {exc}"
         ) from exc
-    if parts.list not in lists:
+    if drafted.list not in lists:
         raise ExternalServiceException(
             _OPERATION,
-            f"OpenAI picked {parts.list!r}, which is none of the board's lists",
+            f"OpenAI picked {drafted.list!r}, which is none of the board's lists",
         )
+    # The page's tips are left off its card
+    parts = RecipeParts(**drafted.model_dump(exclude={"picture", "list"}), tips=[])
     return DraftSchema(
         title=parts.title,
         description=write_description(parts),
-        list=parts.list,
-        picture=None if parts.picture is None else _picture_link(link, parts.picture),
+        list=drafted.list,
+        picture=(
+            None if drafted.picture is None else _picture_link(link, drafted.picture)
+        ),
     )
 
 
