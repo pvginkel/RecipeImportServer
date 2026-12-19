@@ -39,12 +39,40 @@ class TestDifferences:
         draft = _PARTS.model_copy(
             update={
                 "steps": [
-                    "Snipper de ui en fruit hem glazig. Kook de soep in 10 minuten."
+                    "Snipper de ui en fruit hem glazig.",
+                    "Kook de soep in 10 minuten.",
                 ]
             }
         )
 
         assert differences(_PARTS, _PICTURE, draft, _PICTURE) == []
+
+    def test_takes_steps_parted_otherwise(self) -> None:
+        draft = _PARTS.model_copy(
+            update={
+                "steps": [
+                    "Snipper de ui",
+                    "en fruit hem glazig.",
+                    "Kook de soep in tien minuten.",
+                ]
+            }
+        )
+
+        assert differences(_PARTS, _PICTURE, draft, _PICTURE) == []
+
+    def test_takes_steps_in_one_paragraph_where_the_kept_cards_are(self) -> None:
+        kept = _PARTS.model_copy(update={"steps": [" ".join(_PARTS.steps)]})
+
+        assert differences(kept, _PICTURE, kept, _PICTURE) == []
+
+    def test_names_steps_run_on_as_one_paragraph(self) -> None:
+        draft = _PARTS.model_copy(update={"steps": [" ".join(_PARTS.steps)]})
+
+        found = differences(_PARTS, _PICTURE, draft, _PICTURE)
+
+        assert [(d.field, d.kept, d.draft) for d in found] == [
+            ("steps' paragraphs", 2, 1)
+        ]
 
     @pytest.mark.parametrize(
         ("update", "field"),
@@ -92,13 +120,14 @@ class TestDifferences:
         ]
 
     def test_names_steps_under_the_bar(self) -> None:
-        draft = _PARTS.model_copy(update={"steps": ["Bak de taart goudbruin."]})
+        steps = ["Bak de taart goudbruin.", "Laat hem afkoelen."]
+        draft = _PARTS.model_copy(update={"steps": steps})
 
         found = differences(_PARTS, _PICTURE, draft, _PICTURE)
 
         assert len(found) == 1
         assert found[0].field.startswith("steps, similarity ")
-        assert found[0].draft == ["Bak de taart goudbruin."]
+        assert found[0].draft == steps
 
 
 class TestStepsBar:

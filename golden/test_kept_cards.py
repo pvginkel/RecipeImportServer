@@ -28,7 +28,7 @@ class TestReadDescription:
             course="Voorgerecht",
             servings=1,
             time_minutes=None,
-            ingredients=["1 ui", "½ liter bouillon"],
+            ingredients=["1 ui", "½ l bouillon"],
             ingredient_groups=[
                 IngredientGroup(
                     heading="Voor de croutons", ingredients=["1 snee brood"]

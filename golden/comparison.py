@@ -7,6 +7,8 @@ A page in Dutch is compared as the design compares:
 - The ingredient groups and the tips present: the same headings.
 - The steps' text close to the kept card's: their words' similarity (below) at
   least ``STEPS_BAR``. No two kept cards' steps reach it.
+- The steps in several paragraphs where the kept card's are: a draft that runs
+  them on as one paragraph fails, however it parts them otherwise.
 - The picture the kept card names.
 
 A page not in Dutch, by its ``<html lang>``, is translated anew on every draft,
@@ -220,7 +222,7 @@ def _steps_and_picture(
     draft: RecipeParts,
     draft_picture: str | None,
 ) -> list[Difference]:
-    """The steps under the bar, and another picture."""
+    """The steps under the bar or run on as one paragraph, and another picture."""
     found: list[Difference] = []
     similarity = steps_similarity(kept.steps, draft.steps)
     if similarity < STEPS_BAR:
@@ -231,6 +233,8 @@ def _steps_and_picture(
                 draft.steps,
             )
         )
+    if len(kept.steps) > 1 and len(draft.steps) == 1:
+        found.append(Difference("steps' paragraphs", len(kept.steps), len(draft.steps)))
     found.extend(_exactly("picture", kept_picture, draft_picture))
     return found
 

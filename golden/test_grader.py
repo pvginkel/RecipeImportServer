@@ -132,6 +132,15 @@ class TestTranslatedDifferences:
             ("ingredients, line 4, its amounts", ["3"], ["4"])
         ]
 
+    def test_names_steps_run_on_as_one_paragraph(self, grader: Grader) -> None:
+        draft = _RETRANSLATED.model_copy(update={"steps": [" ".join(_STEPS)]})
+
+        found = translated_differences(_KEPT, _PICTURE, draft, _PICTURE, grader)
+
+        assert [(d.field, d.kept, d.draft) for d in found] == [
+            ("steps' paragraphs", 3, 1)
+        ]
+
     def test_names_a_line_missing_with_both_lists(self, grader: Grader) -> None:
         draft = _RETRANSLATED.model_copy(
             update={"ingredients": _RETRANSLATED.ingredients[:5]}
