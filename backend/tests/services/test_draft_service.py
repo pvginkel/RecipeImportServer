@@ -169,6 +169,59 @@ class TestReadAnswer:
             "Snipper de ui.\n\nKook de soep."
         )
 
+    @pytest.mark.parametrize(
+        "heading", ["Ingrediënten", "ingrediënten", " INGREDIËNTEN "]
+    )
+    def test_a_first_group_headed_as_the_cards_ingredients_is_its_ingredients(
+        self, heading: str
+    ):
+        answer = _answer(
+            ingredients=[],
+            ingredient_groups=[
+                {"heading": heading, "ingredients": ["1 ui", "0.5 liter bouillon"]},
+                {"heading": "Benodigdheden", "ingredients": ["staafmixer"]},
+            ],
+        )
+
+        draft = read_answer(json.dumps(answer), _LINK, _LISTS)
+
+        assert draft.description == (
+            "Voorgerecht voor 4 personen ca. 30 min.\n\n"
+            "# Ingrediënten\n\n"
+            "* 1 ui.\n* ½ l bouillon.\n\n"
+            "## Benodigdheden\n\n"
+            "* Staafmixer.\n\n"
+            "# Bereiden\n\n"
+            "Snipper de ui.\n\nKook de soep."
+        )
+
+    @pytest.mark.parametrize(
+        ("ingredients", "groups"),
+        [
+            pytest.param(
+                ["1 ui"],
+                [{"heading": "Ingrediënten", "ingredients": ["0.5 liter bouillon"]}],
+                id="an ingredient outside a group",
+            ),
+            pytest.param(
+                [],
+                [
+                    {"heading": "Voor de soep", "ingredients": ["1 ui"]},
+                    {"heading": "Ingrediënten", "ingredients": ["0.5 liter bouillon"]},
+                ],
+                id="not the first group",
+            ),
+        ],
+    )
+    def test_keeps_a_group_headed_as_the_cards_ingredients_otherwise(
+        self, ingredients: list[str], groups: list[dict[str, Any]]
+    ):
+        answer = _answer(ingredients=ingredients, ingredient_groups=groups)
+
+        draft = read_answer(json.dumps(answer), _LINK, _LISTS)
+
+        assert "## Ingrediënten\n\n* ½ l bouillon." in draft.description
+
     def test_a_relative_picture_is_the_pages(self):
         draft = read_answer(
             json.dumps(_answer(picture="../img/soep.jpg")), _LINK, _LISTS

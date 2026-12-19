@@ -27,6 +27,9 @@ from pydantic import BaseModel, ConfigDict
 
 _DEFAULT_COURSE = "Hoofdgerecht"
 
+# The heading the card gives its ingredients, over those of no group
+INGREDIENTS_HEADING = "Ingrediënten"
+
 # The decimals an amount is written with, as the fraction that replaces each:
 # 0.5 or 0,5 is ½, 1.25 is 1¼
 _FRACTIONS = {
@@ -110,7 +113,7 @@ class RecipeParts(Recipe):
 
 def write_description(parts: RecipeParts) -> str:
     """The card's description, in today's format, without a closing newline."""
-    blocks = [_first_line(parts), "# Ingrediënten"]
+    blocks = [_first_line(parts), f"# {INGREDIENTS_HEADING}"]
     if parts.ingredients:
         blocks.append(_bullets(parts.ingredients))
     for group in parts.ingredient_groups:

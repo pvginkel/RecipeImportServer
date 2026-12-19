@@ -7,7 +7,10 @@ included, goes to the model. In one call the model fills in the recipe's parts
 by a JSON schema (structured outputs), names the picture among the page's own,
 and picks the list among the board's, which the schema names. The template
 writes the card's description from the parts. The page's tips are left off the
-card: the schema has no part for them.
+card: the schema has no part for them. Where no ingredient is outside a group
+and the first group is headed Ingrediënten, as the card heads its ingredients,
+that group's lines are the ingredients, so that the card never repeats its
+heading.
 """
 
 import re
@@ -22,7 +25,12 @@ from app.schemas.draft_schema import DraftSchema
 from app.schemas.task_schema import TaskStartResponse
 from app.services.base_task import BaseTask, ProgressHandle
 from app.services.openai_service import OpenAIService
-from app.services.recipe_card import Recipe, RecipeParts, write_description
+from app.services.recipe_card import (
+    INGREDIENTS_HEADING,
+    Recipe,
+    RecipeParts,
+    write_description,
+)
 from app.services.task_service import TaskService
 from app.services.trello_service import TrelloService
 
@@ -229,6 +237,7 @@ def read_answer(answer: str, link: str, lists: list[str]) -> DraftSchema:
             _OPERATION,
             f"OpenAI picked {drafted.list!r}, which is none of the board's lists",
         )
+    drafted = _first_group_ungrouped(drafted)
     # The page's tips are left off its card
     parts = RecipeParts(**drafted.model_dump(exclude={"picture", "list"}), tips=[])
     return DraftSchema(
@@ -238,6 +247,24 @@ def read_answer(answer: str, link: str, lists: list[str]) -> DraftSchema:
         picture=(
             None if drafted.picture is None else _picture_link(link, drafted.picture)
         ),
+    )
+
+
+def _first_group_ungrouped[Drafted: Recipe](drafted: Drafted) -> Drafted:
+    """The recipe, its first group its ingredients where it repeats the card's heading.
+
+    Where no ingredient is outside a group and the first group is headed as the
+    card heads its ingredients, the card would read that heading with nothing
+    under it, then again over every ingredient: that group's lines are the
+    ingredients instead, and the other groups stay groups.
+    """
+    groups = drafted.ingredient_groups
+    if drafted.ingredients or not groups:
+        return drafted
+    if groups[0].heading.strip().casefold() != INGREDIENTS_HEADING.casefold():
+        return drafted
+    return drafted.model_copy(
+        update={"ingredients": groups[0].ingredients, "ingredient_groups": groups[1:]}
     )
 
 
