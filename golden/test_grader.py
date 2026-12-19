@@ -20,7 +20,7 @@ _STEPS = [
     "vorm en bak het brood in 1 uur gaar.",
 ]
 _KEPT = RecipeParts(
-    title="Bananenbrood",
+    title="Bananenbrood met citroenglazuur",
     course="Nagerecht",
     servings=8,
     time_minutes=75,
@@ -49,6 +49,7 @@ _KEPT = RecipeParts(
 )
 _RETRANSLATED = _KEPT.model_copy(
     update={
+        "title": "Bananenbrood met een glazuur van citroen",
         "ingredients": [
             "100 gram boter, zacht, plus wat extra om in te vetten",
             "175 gram lichte basterdsuiker",
@@ -104,6 +105,20 @@ class TestTranslatedDifferences:
         assert (found[0].kept, found[0].draft) == (
             "2 eetlepels melk",
             "2 eetlepels rum",
+        )
+
+    def test_fails_a_card_with_another_dishs_title(self, grader: Grader) -> None:
+        draft = _RETRANSLATED.model_copy(
+            update={"title": "Bananenpannenkoekjes met citroenglazuur"}
+        )
+
+        found = translated_differences(_KEPT, _PICTURE, draft, _PICTURE, grader)
+
+        assert len(found) == 1, "\n".join(str(difference) for difference in found)
+        assert found[0].field.startswith("title, not the same dish: ")
+        assert (found[0].kept, found[0].draft) == (
+            "Bananenbrood met citroenglazuur",
+            "Bananenpannenkoekjes met citroenglazuur",
         )
 
     def test_names_another_amount_of_the_same_ingredient(self, grader: Grader) -> None:

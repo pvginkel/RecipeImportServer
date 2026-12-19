@@ -10,12 +10,12 @@ A page in Dutch is compared as the design compares:
 - The picture the kept card names.
 
 A page not in Dutch, by its ``<html lang>``, is translated anew on every draft,
-its lines worded otherwise each time. Its ingredient lines, its groups and its
-tips are paired with the kept card's in their places: as many of each, each
-ingredient line's amounts, its numbers, exactly, and each ingredient line and
-each group's and tip's heading the same ingredient, group or tip by the grader
-(``grader.py``), the wording free. Its other fields are compared as a Dutch
-page's.
+its title and its lines worded otherwise each time. Its title is the same dish
+by the grader (``grader.py``), the wording free. Its ingredient lines, its
+groups and its tips are paired with the kept card's in their places: as many of
+each, each ingredient line's amounts, its numbers, exactly, and each ingredient
+line and each group's and tip's heading the same ingredient, group or tip by
+the grader, the wording free. Its other fields are compared as a Dutch page's.
 
 The steps' similarity is difflib's ratio of the two texts' words, lowercased,
 taken as sequences: twice the words the longest matching blocks hold, over the
@@ -58,7 +58,8 @@ def differences(
     draft_picture: str | None,
 ) -> list[Difference]:
     """Every field in which a Dutch page's draft is not the kept card."""
-    found = _recipe_differences(kept, draft)
+    found = _exactly("title", kept.title, draft.title)
+    found.extend(_course_servings_and_time(kept, draft))
     found.extend(
         _exactly("ingredients", _lines(kept.ingredients), _lines(draft.ingredients))
     )
@@ -99,11 +100,12 @@ def translated_differences(
 ) -> list[Difference]:
     """Every field in which a translated page's draft is not the kept card.
 
-    Its ingredient lines, groups and tips by their places, their amounts and
-    the grader's verdicts; its other fields as a Dutch page's.
+    Its title by the grader's verdict; its ingredient lines, groups and tips
+    by their places, their amounts and the grader's verdicts; its other fields
+    as a Dutch page's.
     """
-    found = _recipe_differences(kept, draft)
-    pairs: list[Pair] = []
+    found = _course_servings_and_time(kept, draft)
+    pairs = [Pair("title", "dish", kept.title, draft.title)]
     sections = [("ingredients", kept.ingredients, draft.ingredients)]
     if len(kept.ingredient_groups) == len(draft.ingredient_groups):
         for number, (kept_group, draft_group) in enumerate(
@@ -201,10 +203,11 @@ def steps_similarity(kept: list[str], draft: list[str]) -> float:
     ).ratio()
 
 
-def _recipe_differences(kept: RecipeParts, draft: RecipeParts) -> list[Difference]:
-    """The title, the course, the servings and the time, exactly."""
+def _course_servings_and_time(
+    kept: RecipeParts, draft: RecipeParts
+) -> list[Difference]:
+    """The course, the servings and the time, exactly."""
     return [
-        *_exactly("title", kept.title, draft.title),
         *_exactly("course", kept.course, draft.course),
         *_exactly("servings", kept.servings, draft.servings),
         *_exactly("time", kept.time_minutes, draft.time_minutes),
