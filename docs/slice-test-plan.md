@@ -15,8 +15,8 @@ image `recipe-import-server`, and a commit pinning it into `../RecipeImportDeplo
 `deploys = true`. The Deployment is `Recreate`: the service is down from the old pod's stop until
 the new one is ready. There is one stage, prd, and no dev instance, so there is no devlock.
 
-So this phase proves the slice here first, the gates and the live check on the dev stack, then
-pushes in the order of step 3 and checks the deployed service in step 4. The service's name is
+So this phase proves the slice here first, the gates, the live draft check where the slice needs
+it, and the dev stack, then pushes in the order of step 3 and checks the deployed service in step 4. The service's name is
 RecipeImportDeploy's (`host:` in its `config/prd/values.yaml`): every step reads it from there, and
 it is never written in this public repo.
 
@@ -46,7 +46,7 @@ verdicts; otherwise run them again first.
 ```bash
 cd /work/RecipeImportServer
 kc project build    # client: ./gradlew assembleRelease, unsigned, with Android Lint's fatal checks
-kc project test     # backend and golden: pytest; client: ./gradlew testReleaseUnitTest, JVM only
+kc project test     # backend and golden: pytest, with no OpenAI; golden-live: no test (1.1); client: ./gradlew testReleaseUnitTest, JVM only
 kc project lint     # root: ruff, and arch-validate; backend: ruff, mypy, vulture; golden: ruff, mypy
 ```
 
@@ -71,11 +71,14 @@ counts from that log:
   `tests/test_openapi_cache.py`, which has no frontend to compare against. Any other skip is read:
   a test that skips because a system is down breaks the modern app guide's TEST-2, and is a
   finding.
-- **The golden suite** reads `N passed`, with no skip. It drafts every golden page and paper recipe
-  on OpenAI and makes its cards on the test board ([`change-discipline.md`](change-discipline.md),
-  "Testability is critical"). Without the environment's keys, the test board, or the spec repo's
-  kept cards and paper recipes beside this repo, it stops before its first test with exit 1,
-  naming what is missing.
+- **The golden suite** reads `N passed, M deselected`, with no skip. It makes its cards on the test
+  board and reads the kept cards and paper recipes; the deselected are its tests that call OpenAI,
+  which are 1.1's, and it reads no OpenAI key ([`change-discipline.md`](change-discipline.md),
+  "Testability is critical"). Without Trello's keys, the test board, or the spec repo's kept cards
+  and paper recipes beside this repo, it stops before its first test with exit 1, naming what is
+  missing.
+- **`golden-live`** prints `golden-live ran no test` and passes: without `LIVE_CHECK=1` it runs
+  nothing, and 1.1 says when it is run.
 - **The app** reads `BUILD SUCCESSFUL` for both Gradle verbs. There is no emulator: what only a
   device shows is not verified here (step 5).
 - **`arch-validate`** prints `No architecture model in docs/architecture/ yet` while there is none,
@@ -87,7 +90,34 @@ The Gradle verbs run in the `android` tool container. A verb whose connection to
 `kc env describe` says the container restarted for memory is run again on its own, once; a second
 drop is *not verified*.
 
-## 2. The live check
+### 1.1 The live draft check
+
+The golden check and the paper check (`golden/test_drafts.py`), the grader
+(`golden/test_grader.py`) and OpenAI's readiness (`golden/test_openai.py`) call OpenAI and spend its
+credits, so no default verb runs them: tests call no paid model by default. They run once in a slice
+that changed what the model is asked or which model answers:
+
+- a prompt: `_INSTRUCTIONS` or `_PHOTOS_INSTRUCTIONS` in `backend/app/services/draft_service.py`,
+  or the grader's `_INSTRUCTIONS` in `golden/grader.py`;
+- the schema: the answers' models in `backend/app/services/draft_service.py`, `_Answer`,
+  `_PhotosAnswer` and what they hold, `Recipe` and its parts in
+  `backend/app/services/recipe_card.py` among them, or `answer_schema` and `photos_answer_schema`;
+- a model setting: `OPENAI_MODEL` or `OPENAI_PHOTOS_MODEL` in `backend/app/app_config.py`, or what
+  `backend/app/services/openai_service.py` sends with the call.
+
+```bash
+cd /work/RecipeImportServer
+LIVE_CHECK=1 kc project test --project golden-live
+```
+
+It reads `N passed, M deselected`, with no skip: the deselected are the golden suite's other tests,
+step 1's. Without the environment's OpenAI key, or with one OpenAI refuses for either of the
+backend's models, it stops before its first test with exit 1, naming what is missing. A slice that
+changed none of these skips it and says so. It is not one of step 1's verbs: a second round of this
+phase, or step 1 run again after a rebase, runs it again only when one of those files changed since
+its last pass.
+
+## 2. The dev stack
 
 Do this when the slice touched `backend/`, `Procfile.dev`, `scripts/`, or the root's
 `pyproject.toml` or `uv.lock`, which hold the stack's honcho. A slice that changed none of them
@@ -138,7 +168,7 @@ It reads:
 and bodies checked against the slice's criteria. With OIDC off the dev stack checks no token; the
 sign-in and its roles are the suite's to prove, on the template's token fixtures. A route that
 needs OpenAI or Trello answers `503` with code `NOT_CONFIGURED` there; what those systems answer is
-the golden suite's, in step 1.
+the golden suite's, in step 1, and the live draft check's, in 1.1.
 
 Stop the stack by its supervisor's pid, never the `cexec` client's: killing the client lets honcho
 die without stopping its services, which keep running in the tool container.

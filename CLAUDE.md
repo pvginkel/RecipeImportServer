@@ -8,10 +8,13 @@ Writes a Trello recipe card from a recipe page or photos of paper, for the recip
   shared `Procfile.dev` dev stack and its `scripts/dev.py` launcher, the `Jenkinsfile`, and the
   `Jenkinsfile.architecture` that publishes the architecture model in `docs/architecture/`.
 - **`backend/`** — the Flask API (Python, uv).
-- **`golden/`** — the golden suite, the `kc project` component `golden`: the backend against the
-  real OpenAI and Trello, on the golden pages and paper recipes the spec repo keeps, run in this
-  environment only and never in CI ([`docs/change-discipline.md`](docs/change-discipline.md),
-  "Testability is critical").
+- **`golden/`** — the golden suite: the backend against the real Trello and OpenAI, on the golden
+  pages and paper recipes the spec repo keeps, run in this environment only and never in CI
+  ([`docs/change-discipline.md`](docs/change-discipline.md), "Testability is critical"). Tests
+  call no paid model by default: the `kc project` component `golden`, in every `kc project test`,
+  leaves out the tests that call OpenAI, and `golden-live` runs them, the live draft check, as
+  `LIVE_CHECK=1 kc project test --project golden-live`, only when a prompt, the schema or a model
+  setting changes ([`docs/slice-test-plan.md`](docs/slice-test-plan.md), 1.1).
 
 The app is backend-only: the root template's `use_frontend` is off, so it has no `frontend/` and
 CI, the dev stack and the environment have no frontend in them. A web UI is added later by

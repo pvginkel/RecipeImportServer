@@ -109,17 +109,24 @@ again next time.
   slice's plan; none is approved. Where the design says how an upstream system is tested, that is
   the ruling to follow. OpenAI and Trello are the golden suite's: the backend's suite tests what
   needs neither, such as a service without their keys, and CI calls neither.
-- **The golden suite**, `golden/` at the repo's root, is the `kc project` component `golden`: the
-  backend against the real OpenAI and Trello, run as `kc project test --project golden` and with
-  every `kc project test` from the root, in this environment only. CI never runs it: the suite
-  runner runs the backend's suite alone, whose pytest collects `backend/tests` only. It builds the
-  backend's app on the template's fixtures and hands it the environment's
-  `OPENAI_API_KEY_SECRET`, `TRELLO_API_KEY_SECRET` and `TRELLO_TOKEN_SECRET`
-  (`.kubecoder/config.yaml`'s `secrets:`), named apart from the backend's own settings so that no
-  other suite reads them. Its cards go on the Trello board `Recepten - TEST`, never the recipe
-  board, and each test deletes the cards it made. Without a key, that board, the kept cards or the
-  paper recipes, or with a key OpenAI refuses for either of the backend's models, the run stops
-  before its first test, saying what to do.
+- **The golden suite**, `golden/` at the repo's root, is the backend against the real Trello and
+  OpenAI, in this environment only, as two `kc project` components. **Tests call no paid model by
+  default**: a test that calls OpenAI spends its credits, so it is marked `live` and a plain run
+  leaves it out (`golden/pytest.ini`). `golden` runs the rest, as `kc project test --project
+  golden` and with every `kc project test` from the root, and reads no OpenAI key. `golden-live`
+  runs the live tests, the golden check, the paper check, the grader and OpenAI's readiness, as
+  `LIVE_CHECK=1 kc project test --project golden-live`, once in a slice that changes a prompt, the
+  schema or a model setting ([`slice-test-plan.md`](slice-test-plan.md), 1.1); without
+  `LIVE_CHECK=1` it runs no test, since a bare `kc project test` runs every component. CI runs
+  neither: the suite runner runs the backend's suite alone, whose pytest collects `backend/tests`
+  only. The suite builds the backend's app on the template's fixtures and hands it the
+  environment's `TRELLO_API_KEY_SECRET` and `TRELLO_TOKEN_SECRET`, and in a live run
+  `OPENAI_API_KEY_SECRET` (`.kubecoder/config.yaml`'s `secrets:`), named apart from the backend's
+  own settings so that no other suite reads them. Its cards go on the Trello board
+  `Recepten - TEST`, never the recipe board, and each test deletes the cards it made. Without a
+  Trello key, that board, the kept cards or the paper recipes, the run stops before its first test,
+  saying what to do; so does a live run without the OpenAI key, or with one OpenAI refuses for
+  either of the backend's models.
 - **The golden check**, `golden/test_drafts.py`, drafts each golden page through the draft route
   and compares the draft with the page's kept card, field by field (`golden/comparison.py`). A page
   not in Dutch, by its `<html lang>`, is worded anew on every draft: its amounts are compared

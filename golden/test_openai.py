@@ -8,6 +8,9 @@ from flask.testing import FlaskClient
 from app.app_config import AppSettings
 from app.services.container import ServiceContainer
 
+# It calls OpenAI: only golden-live runs it (pytest.ini)
+pytestmark = pytest.mark.live
+
 # A key OpenAI knows nothing of
 _WRONG_KEY = "sk-" + "0" * 48
 

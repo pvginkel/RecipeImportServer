@@ -18,7 +18,7 @@ what it describes.
    [`slice-test-plan.md`](slice-test-plan.md) and this one. A slice that changed how the repo is
    changed, verified or documented updates the matching doc: a new suite convention goes in the
    change discipline's testing section, and a new boot step, probe, or setting the dev stack needs
-   in the test plan's live check.
+   in the test plan's dev stack step.
 3. **`backend/README.md`** is app-owned (the backend template's `_skip_if_exists`). It describes
    the service in a line and points at `CLAUDE.md` for how to run, test and lint it, and is owed an
    update only when one of those stops being true.

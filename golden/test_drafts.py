@@ -46,6 +46,9 @@ from paper import PaperRecipe, as_sent, paper_recipes
 from tasks import ended_task
 from trello_board import Board
 
+# It calls OpenAI: only golden-live runs it (pytest.ini)
+pytestmark = pytest.mark.live
+
 _WRITE_MISSING_CARDS = os.environ.get("GOLDEN_WRITE_MISSING_CARDS") == "1"
 
 # How long a draft may take

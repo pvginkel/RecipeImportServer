@@ -12,6 +12,9 @@ from app.services.recipe_card import IngredientGroup, RecipeParts, Tip
 from comparison import translated_differences
 from grader import Grader
 
+# It calls OpenAI: only golden-live runs it (pytest.ini)
+pytestmark = pytest.mark.live
+
 _STEPS = [
     "Verwarm de oven voor op 180°C en vet een cakevorm in met boter.",
     "Klop de boter en de suiker licht en luchtig, en klop de eieren er een voor "

@@ -40,11 +40,15 @@ projects:
   # backend/, so that the backend's own pytest does not collect them. They run
   # on the backend's environment and build the backend's app, handing it the
   # keys config.yaml's secrets: give as *_SECRET, which nothing else reads.
+  #
+  # A bare run leaves out the tests that call OpenAI, which spend credits:
+  # golden/pytest.ini deselects the tests marked live, and golden-live below
+  # runs them, on demand alone.
   golden:
     description: >-
-      The golden suite — the backend against the real OpenAI and Trello, on
-      the golden pages, the paper recipes and the test board Recepten - TEST;
-      run in this environment only, never in CI.
+      The golden suite — the backend against the real Trello, on the test
+      board Recepten - TEST, and the kept cards; run in this environment only,
+      never in CI. Its tests that call OpenAI are golden-live's.
     cwd: golden
     test: cexec modern-app uv run --project ../backend pytest
     # The backend's rules. MYPYPATH: mypy reads the backend's app as source,
@@ -52,6 +56,28 @@ projects:
     lint:
       - cexec modern-app uv run --project ../backend ruff check .
       - cexec modern-app env MYPYPATH=../backend uv run --project ../backend mypy --config-file ../backend/pyproject.toml .
+
+  # The live draft check: the golden suite's tests marked live, which call
+  # OpenAI and spend credits. A kc project component has no way to stay out of
+  # a bare `kc project test`, which the workflow's gates and sweeps run, so its
+  # statement runs them only when LIVE_CHECK=1 is set, and otherwise passes
+  # without a test, saying so:
+  #   LIVE_CHECK=1 kc project test --project golden-live
+  # Run it when a prompt, the schema or a model setting changes
+  # (docs/slice-test-plan.md, step 1). cexec carries LIVE_CHECK and the
+  # environment's keys into the sidecar. golden's lint covers its files.
+  golden-live:
+    description: >-
+      The live draft check — the golden pages and the paper recipes drafted on
+      the real OpenAI, the grader and OpenAI's readiness; it spends OpenAI
+      credits, so it runs only with LIVE_CHECK=1, when a prompt, the schema or
+      a model setting changes.
+    cwd: golden
+    test: >-
+      if [ "${LIVE_CHECK:-}" = 1 ]; then
+      cexec modern-app uv run --project ../backend pytest -m live;
+      else echo "golden-live ran no test: it spends OpenAI credits, so it runs only as LIVE_CHECK=1 kc project test --project golden-live";
+      fi
 
   # The Android app, pvginkel/RecipeImportClient, checked out beside this repo
   # (config.yaml's repos:). Its own .kubecoder/project.yaml carries the same two
