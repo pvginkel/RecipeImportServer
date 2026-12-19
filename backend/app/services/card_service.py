@@ -41,8 +41,9 @@ JPEG_QUALITY = 90
 # Pillow reads a JPEG that holds further pictures, as some cameras write, as MPO
 _JPEG_FORMATS = ("JPEG", "MPO")
 
-# What Pillow raises on data that is no picture it reads whole
-_UNREADABLE = (OSError, Image.DecompressionBombError)
+# What Pillow raises on data that is no picture it reads whole: ValueError
+# on a PNG whose header chunk is cut short
+_UNREADABLE = (OSError, ValueError, Image.DecompressionBombError)
 
 _JPEG_SENT_NAME = "picture.jpg"
 

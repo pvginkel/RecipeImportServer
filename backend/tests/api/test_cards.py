@@ -49,6 +49,10 @@ def _picture(fmt: str) -> bytes:
     return data.getvalue()
 
 
+# A PNG whose header chunk holds 4 bytes, not 13: Pillow raises ValueError on it
+_BROKEN_PNG = b"\x89PNG\r\n\x1a\n" + (4).to_bytes(4, "big") + b"IHDR" + bytes(8)
+
+
 def _base64(data: bytes) -> str:
     return base64.b64encode(data).decode("ascii")
 
@@ -204,6 +208,7 @@ class TestCardsApi:
             pytest.param(
                 _picture("JPEG")[:-200], "Truncated File Read", id="cut short"
             ),
+            pytest.param(_BROKEN_PNG, "Truncated IHDR chunk", id="a broken PNG"),
         ],
     )
     def test_card_refuses_a_jpeg_that_is_not_one(

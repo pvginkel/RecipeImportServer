@@ -40,11 +40,15 @@ def _opened(data: bytes) -> Image.Image:
     return picture
 
 
+# A PNG whose header chunk holds 4 bytes, not 13: Pillow raises ValueError on it
+_BROKEN_PNG = b"\x89PNG\r\n\x1a\n" + (4).to_bytes(4, "big") + b"IHDR" + bytes(8)
+
 _NOT_JPEGS = [
     pytest.param(_picture("PNG"), "it is a PNG file", id="a PNG"),
     pytest.param(_picture("WEBP"), "it is a WEBP file", id="a WebP"),
     pytest.param(b"<h1>Soep</h1>", "cannot identify image file", id="no picture"),
     pytest.param(_picture("JPEG")[:-200], "Truncated File Read", id="cut short"),
+    pytest.param(_BROKEN_PNG, "Truncated IHDR chunk", id="a broken PNG"),
 ]
 
 
@@ -205,6 +209,7 @@ class TestCoverOf:
             pytest.param(
                 _picture("JPEG")[:-200], "Truncated File Read", id="cut short"
             ),
+            pytest.param(_BROKEN_PNG, "Truncated IHDR chunk", id="a broken PNG"),
         ],
     )
     def test_refuses_what_is_no_picture(self, data: bytes, reason: str):
