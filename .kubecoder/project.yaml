@@ -45,8 +45,8 @@ projects:
       RecipeImportClient — the recipe import's Android app (Kotlin, Jetpack
       Compose with Material 3), built with Gradle in the android sidecar.
     cwd: ../RecipeImportClient
-    # The same two tasks IntercomClient's verbs and Jenkinsfile run. The release
-    # build is unsigned here: Jenkins signs it with apksigner.
+    # The same two tasks the app's own Jenkinsfile runs. The release build is
+    # unsigned here: the job signs it with apksigner.
     build: cexec android ./gradlew assembleRelease
     # The JVM unit tests of the release variant, the screens' UI tests among
     # them under Robolectric. No emulator or device. A plain run writes no

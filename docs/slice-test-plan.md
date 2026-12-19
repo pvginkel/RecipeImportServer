@@ -20,7 +20,10 @@ pushes in the order of step 3 and checks the deployed service in step 4. The ser
 RecipeImportDeploy's (`host:` in its `config/prd/values.yaml`): every step reads it from there, and
 it is never written in this public repo.
 
-No Jenkins job builds `../RecipeImportClient` yet, so its push reaches `origin` and nothing else.
+**A push of `../RecipeImportClient`'s `main` releases the app**: its Jenkins job,
+`RecipeImportClient` (its `Jenkinsfile`), runs the app's suite, builds the release APK at the build
+number, signs it and publishes it to the deployed service, whose update channel then offers it to
+the installed app.
 
 No gate is known red: a failure in step 1 is this slice's and blocks.
 
@@ -403,11 +406,15 @@ Commits listed there landed after the slice began: `git rebase origin/main`, and
 
 ```bash
 git push origin HEAD:main
-git fetch origin && test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" && echo pushed
+SHA=$(git rev-parse HEAD)
+git fetch origin && test "$SHA" = "$(git rev-parse origin/main)" && echo pushed
+timeout 3300 ~/.local/bin/track_build.py RecipeImportClient --hash "$SHA" --no-follow-argocd --diagnose
 ```
 
-Nothing builds it, so nothing follows the push. A slice that gives the app its Jenkins job creates
-the job after this push, as 3.3 says.
+The push runs the job `RecipeImportClient`, which pins nothing, so nothing in Argo CD follows it.
+Its exit statuses read as in 3.2. The build is green when its stages `Checkout`, `Test`,
+`Build apk` and `Publish apk` all are, its artifact the signed `app-release.apk`; its publish prints
+`RecipeImportServer answered 201`, and step 4 reads the release it published.
 
 ## 4. The deployed checks
 
@@ -451,7 +458,8 @@ It reads:
 - `/health/readyz`: `200`, with `"ready": true`, `"stage": "prd"` and `"status": "ok"`, its `checks`
   the readiness checks the service registers;
 - `/updates?action=version`: `200` with no token, its body the highest version code kept, empty
-  while none is;
+  while none is. Where the slice pushed the app, it is the number of the build 3.5 followed, or of
+  a later build;
 - `/api/ui-setup` and `POST /api/app-releases`: `401`, the API refusing a call without a token;
   `/api/docs/openapi.json`: `200`, the OpenAPI document served without one.
 

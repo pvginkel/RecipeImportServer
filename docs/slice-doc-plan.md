@@ -33,9 +33,10 @@ what it describes.
    edit a copy of the document.
 6. **`.kubecoder/project.yaml`'s comments** say why each verb is what it is. A slice that changed a
    verb brings its comment along.
-7. **`../RecipeImportClient/README.md`** says what the app is and how it builds and tests. A slice
-   that changed either brings it along. The edit is committed on that repo's checked-out `main`,
-   which the driver pushes.
+7. **`../RecipeImportClient/README.md`** says what the app is, how it builds and tests, and how it
+   is released. A slice that changed any of them brings it along. The edit is committed on that
+   repo's checked-out `main`, which the driver pushes; like every push of it, that push runs the
+   app's release job ([`slice-test-plan.md`](slice-test-plan.md), 3.5).
 8. **`../RecipeImportDeploy/README.md`** says what the deploy repo holds. It is read here and never
    committed: every commit to RecipeImportDeploy reaches its `main` only at a SHA a plan Job has
    read, and only the test phase's push meets that ([`slice-test-plan.md`](slice-test-plan.md),

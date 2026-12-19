@@ -31,7 +31,7 @@ slices the build is split into; a slice builds what its `slice.md` asks, within 
   Private. Its own `.kubecoder/project.yaml` carries its `build` and `test` verbs, and this repo's
   `client` component runs the same two commands, so that `kc project test` from this repo's root
   runs every suite; the two copies are kept alike by hand. Its `README.md` says how it builds and
-  tests, and how its screenshots are recorded.
+  tests, how its screenshots are recorded, and how a push of its `main` releases it.
 - **`../RecipeImportDeploy`**: the deploy repo, private: the service's chart, its prd
   configuration and the Terraform its PreSync hook applies, which Argo CD applies from its `main`.
   A commit reaches that `main` only at a SHA a plan Job has read, CI's image pins alone exempt, and
