@@ -16,6 +16,12 @@ compared with its kept card as a page's in the paper's language, but for its
 picture, which is compared by its photo and its box's overlap. A paper recipe
 without its kept card fails; its card is typed out from the photos by a person,
 never written from a draft.
+
+Run with ``GOLDEN_DRAFTS_DIR`` set to a folder, the check writes every draft
+there, a page's and a paper recipe's, under its kept card's file name and in
+the kept cards' shape, a paper card's ``Image:`` line its photo and its box,
+for a person to read beside the kept card. Each is written before the draft is
+compared, so that a draft that fails is written too.
 """
 
 import base64
@@ -32,6 +38,7 @@ from flask.testing import FlaskClient
 
 from app.app import App
 from app.app_config import AppSettings
+from app.services.recipe_card import RecipeParts
 from comparison import (
     differences,
     in_dutch,
@@ -41,7 +48,13 @@ from comparison import (
     translated_recipe_differences,
 )
 from grader import Grader
-from kept_cards import KeptCard, PhotoPicture, golden_page_paths, read_description
+from kept_cards import (
+    KeptCard,
+    PhotoPicture,
+    card_text,
+    golden_page_paths,
+    read_description,
+)
 from paper import PaperRecipe, as_sent, paper_recipes
 from tasks import ended_task
 from trello_board import Board
@@ -50,6 +63,8 @@ from trello_board import Board
 pytestmark = pytest.mark.live
 
 _WRITE_MISSING_CARDS = os.environ.get("GOLDEN_WRITE_MISSING_CARDS") == "1"
+# The folder each draft is written to, for a person to read; None for none
+_DRAFTS_DIR = os.environ.get("GOLDEN_DRAFTS_DIR") or None
 
 # How long a draft may take
 _DRAFT_DEADLINE_SECONDS = 600.0
@@ -87,9 +102,10 @@ class TestDrafts:
         assert task["status"] == "completed", task["error"]
         draft: dict[str, Any] = task["result"]
         drafted = read_description(draft["title"], draft["description"])
+        if _DRAFTS_DIR:
+            _write_card(Path(_DRAFTS_DIR) / card.name, draft, drafted, draft["picture"])
         if not card.exists():
-            written = KeptCard(parts=drafted, picture=draft["picture"])
-            card.write_bytes(written.text().encode("utf-8"))
+            _write_card(card, draft, drafted, draft["picture"])
             pytest.fail(
                 f"{page.name} had no kept card: {card} is written from this "
                 "draft, to read and keep. The page is checked on the next run."
@@ -133,22 +149,30 @@ class TestPaperDrafts:
 
         assert task["status"] == "completed", task["error"]
         draft: dict[str, Any] = task["result"]
-        assert draft["list"] in board.open_list_names()
         drafted = read_description(draft["title"], draft["description"])
+        picture = (
+            None
+            if draft["picture"] is None
+            else PhotoPicture(
+                photo=draft["picture"]["photo"], **draft["picture"]["box"]
+            )
+        )
+        if _DRAFTS_DIR:
+            _write_card(
+                Path(_DRAFTS_DIR) / card.name,
+                draft,
+                drafted,
+                None if picture is None else picture.line(),
+            )
+        assert draft["list"] in board.open_list_names()
         kept = KeptCard.read(card)
         if recipe.language(card) == "nl":
             found = recipe_differences(kept.parts, drafted)
         else:
             grader = Grader(oidc_app.container.openai_service())
             found = translated_recipe_differences(kept.parts, drafted, grader)
-        picture = draft["picture"]
         found.extend(
-            photo_picture_differences(
-                PhotoPicture.read(kept.picture),
-                None
-                if picture is None
-                else PhotoPicture(photo=picture["photo"], **picture["box"]),
-            )
+            photo_picture_differences(PhotoPicture.read(kept.picture), picture)
         )
         assert not found, f"{recipe.name}'s draft differs from its kept card:\n" + (
             "\n".join(str(difference) for difference in found)
@@ -175,6 +199,15 @@ class TestDraftWithAWrongOpenAIKey:
             "Cannot write the draft because external service failed: "
             "OpenAI answered 401"
         )
+
+
+def _write_card(
+    path: Path, draft: dict[str, Any], drafted: RecipeParts, picture: str | None
+) -> None:
+    """The draft written to path in the kept cards' shape, its description as drafted."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = card_text(draft["title"], drafted.servings, picture, draft["description"])
+    path.write_bytes(text.encode("utf-8"))
 
 
 def _draft(client: FlaskClient, token: str, page: Path) -> dict[str, Any]:

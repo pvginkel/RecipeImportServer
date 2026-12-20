@@ -135,8 +135,10 @@ again next time.
   title, never translated, is compared exactly. A page is `NAME.html` beside its kept card
   `NAME.txt` in the spec repo's `golden/`, byte for byte. A run with
   `GOLDEN_WRITE_MISSING_CARDS=1` writes a new page's card from its draft, for a person to read and
-  keep, and fails that page; the next run checks it. `GOLDEN_FOLDER` points the suite at another
-  copy of the folder, such as a worktree of the spec repo.
+  keep, and fails that page; the next run checks it. A run with `GOLDEN_DRAFTS_DIR` set to a
+  folder writes every draft there, a page's and a paper recipe's, under its kept card's file name
+  and in its shape, before it is compared, so that a failing draft is there too. `GOLDEN_FOLDER`
+  points the suite at another copy of the folder, such as a worktree of the spec repo.
 - **The paper check**, in the same module, drafts each paper recipe through the photo draft route,
   its photos in their order, each sent as the app sends a page: turned upright by its orientation
   tag, at most 2,000 px on its long side, a JPEG (`golden/paper.py`). The draft is compared with
