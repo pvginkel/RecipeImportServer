@@ -99,7 +99,9 @@ two differ; the first number of a range.
 - time_minutes: the recipe's total time in minutes, as the page gives it \
 (PT40M is 40, "10 + 30 minuten" is 40, "Total Time: 25 hr 35 min" is 1535); \
 where it gives only the times of the recipe's parts, such as its preparation \
-and its cooking, their sum; null where the page gives no time.
+and its cooking, their sum; null where the page gives no time. A time a \
+step names, such as how long the dish stands or is in the oven, is no time \
+of the recipe's.
 - preparation_minutes, inactive_minutes and cooking_minutes: where the page \
 names the recipe's times apart, each of them in minutes, put by what the \
 time is, not by what the page calls it. preparation_minutes is the work by \
@@ -114,7 +116,8 @@ JSON-LD's prepTime PT30M and cookTime PT1H, shown as "Prepare: less than 30 \
 mins" and "Cook: 30 mins to 1 hour", are 30 and 60, inactive_minutes null; \
 "10 + 30 minuten" with "Bereidingstijd: 10 minuten" and "oventijd: 30 \
 minuten" is 10 and 30, inactive_minutes null; and "Total Time: 25 hr 35 min, \
-Prep: 35 min, Inactive: 24 hr, Cook: 1 hr" is 35, 1440 and 60.
+Prep: 35 min, Inactive: 24 hr, Cook: 1 hr" is 35, 1440 and 60. A time a step \
+names is none of these either.
 - ingredients: each ingredient one line, as the page's ingredient list shows \
 it, its amount, unit and note included, such as "6 sjalotjes (in kwarten)". \
 The list the page shows comes before the JSON-LD's recipeIngredient, which \
@@ -125,9 +128,9 @@ de saus", under its heading as the page words it, with its ingredients. A \
 list the page gives beside its ingredients, such as its equipment, is a group \
 too, under the page's own heading, such as Benodigdheden, one item a line as \
 the page words it. The page's times are no group, also where the page lists \
-them beside its ingredients, such as under Tijden: they are in the time \
-parts alone, and the card gives them once, at its top. A heading the page \
-gives nothing under is no group.
+them beside its ingredients, such as under Tijden: the time parts above give \
+them, and the card shows them once, at its top. A heading the page gives \
+nothing under is no group.
 - steps: the preparation's steps in order, one paragraph each, without their \
 numbers: as the page parts them, and where the page runs its preparation on \
 as one block, that block split into its steps, each one stage of the work, \
