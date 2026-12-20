@@ -46,11 +46,11 @@ tools:
   - use: iac
   # The Android SDK, for RecipeImportClient's build and test verbs. Raised
   # above the catalog's 5Gi: IntercomClient's Gradle build ran out of memory
-  # in it at 5Gi.
+  # in it at 5Gi, and slice 005's testReleaseUnitTest at 8Gi.
   - use: android
     resources:
       limits:
-        memory: 8Gi
+        memory: 12Gi
 
 ports:
   - name: backend
