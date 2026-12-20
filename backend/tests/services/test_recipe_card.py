@@ -57,10 +57,6 @@ class TestWriteDescription:
                     heading="Voor de vulling", ingredients=["2 appels", "kaneel"]
                 ),
                 IngredientGroup(heading="Benodigdheden", ingredients=["Koekenpan"]),
-                IngredientGroup(
-                    heading="Tijden",
-                    ingredients=["Bereidingstijd: 15 minuten", "Baktijd: 20 minuten"],
-                ),
             ],
             steps=[
                 "Klop de bloem, de eieren en de melk tot een glad beslag.",
@@ -88,11 +84,6 @@ class TestWriteDescription:
             "## Benodigdheden\n"
             "\n"
             "* Koekenpan.\n"
-            "\n"
-            "## Tijden\n"
-            "\n"
-            "* Bereidingstijd: 15 minuten.\n"
-            "* Baktijd: 20 minuten.\n"
             "\n"
             "# Bereiden\n"
             "\n"
@@ -338,7 +329,7 @@ class TestWriteDescription:
             ingredient_groups=[
                 IngredientGroup(heading="voor de saus", ingredients=["1 ui"]),
                 IngredientGroup(heading="Garnering", ingredients=[]),
-                IngredientGroup(heading="Tijden", ingredients=["Oventijd: 20 minuten"]),
+                IngredientGroup(heading="Benodigdheden", ingredients=["bakplaat"]),
             ],
         )
 
@@ -355,9 +346,9 @@ class TestWriteDescription:
             "\n"
             "## Garnering\n"
             "\n"
-            "## Tijden\n"
+            "## Benodigdheden\n"
             "\n"
-            "* Oventijd: 20 minuten.\n"
+            "* Bakplaat.\n"
             "\n"
         )
 

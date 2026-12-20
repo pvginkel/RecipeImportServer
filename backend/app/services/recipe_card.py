@@ -16,8 +16,8 @@ units, which it abbreviates, its times, which it names apart, and its notes:
 - where the recipe has notes, the alert ``Let op: lees de aantekeningen
   onderaan voordat je begint.``, before the ingredients;
 - ``# Ingrediënten``, its ingredients one per bullet, and each group under a
-  ``## <group>`` heading of its own (``## Benodigdheden`` and ``## Tijden``
-  among them);
+  ``## <group>`` heading of its own (``## Benodigdheden`` among them, but
+  never the times, which the first line alone gives);
 - ``# Bereiden``, whatever the page calls its steps, the steps as paragraphs,
   unnumbered;
 - where the recipe has notes, ``# Aantekeningen``, its notes one per bullet.

@@ -121,11 +121,13 @@ The list the page shows comes before the JSON-LD's recipeIngredient, which \
 may lack the notes. The ingredients before the page's first group heading go \
 here.
 - ingredient_groups: each group of ingredients the page heads, such as "Voor \
-de saus", under its heading as the page words it, with its ingredients. The \
-lists the page gives beside its ingredients, such as its equipment and its \
-times, are groups too, under the page's own heading, such as Benodigdheden or \
-Tijden, one item a line as the page words it, such as "Bereidingstijd: 10 \
-minuten". A heading the page gives nothing under is no group.
+de saus", under its heading as the page words it, with its ingredients. A \
+list the page gives beside its ingredients, such as its equipment, is a group \
+too, under the page's own heading, such as Benodigdheden, one item a line as \
+the page words it. The page's times are no group, also where the page lists \
+them beside its ingredients, such as under Tijden: they are in the time \
+parts alone, and the card gives them once, at its top. A heading the page \
+gives nothing under is no group.
 - steps: the preparation's steps in order, one paragraph each, without their \
 numbers: as the page parts them, and where the page runs its preparation on \
 as one block, that block split into its steps, each one stage of the work, \
