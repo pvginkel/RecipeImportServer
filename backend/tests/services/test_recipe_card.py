@@ -9,7 +9,6 @@ import pytest
 from app.services.recipe_card import (
     IngredientGroup,
     RecipeParts,
-    Tip,
     write_description,
 )
 
@@ -21,10 +20,13 @@ def _parts(**given) -> RecipeParts:
         "course": "Ontbijt",
         "servings": 2,
         "time_minutes": 10,
+        "preparation_minutes": None,
+        "inactive_minutes": None,
+        "cooking_minutes": None,
         "ingredients": ["2 eieren"],
         "ingredient_groups": [],
         "steps": ["Bak de eieren."],
-        "tips": [],
+        "notes": [],
     }
     return RecipeParts.model_validate(parts | given)
 
@@ -46,6 +48,9 @@ class TestWriteDescription:
             course="Lunch",
             servings=4,
             time_minutes=35,
+            preparation_minutes=15,
+            inactive_minutes=None,
+            cooking_minutes=20,
             ingredients=["250 gram bloem", "2 eieren", "0.5 liter melk"],
             ingredient_groups=[
                 IngredientGroup(
@@ -61,17 +66,13 @@ class TestWriteDescription:
                 "Klop de bloem, de eieren en de melk tot een glad beslag.",
                 "Bak de pannenkoeken met de appel in de koekenpan.",
             ],
-            tips=[
-                Tip(heading="Bereidingstip", paragraphs=["Laat het beslag rusten."]),
-                Tip(
-                    heading="Variatie",
-                    paragraphs=["Vervang de appel door peer.", "Of door banaan."],
-                ),
-            ],
+            notes=["0.5 liter melk is genoeg", "minder appel"],
         )
 
         assert write_description(parts) == (
-            "Lunch voor 4 personen ca. 35 min.\n"
+            "Lunch voor 4 personen ca. 35 min (prepareren 15 min, bereiden 20 min).\n"
+            "\n"
+            "Let op: lees de aantekeningen onderaan voordat je begint.\n"
             "\n"
             "# Ingrediënten\n"
             "\n"
@@ -99,15 +100,10 @@ class TestWriteDescription:
             "\n"
             "Bak de pannenkoeken met de appel in de koekenpan.\n"
             "\n"
-            "# Bereidingstip\n"
+            "# Aantekeningen\n"
             "\n"
-            "Laat het beslag rusten.\n"
-            "\n"
-            "# Variatie\n"
-            "\n"
-            "Vervang de appel door peer.\n"
-            "\n"
-            "Of door banaan."
+            "* 0.5 liter melk is genoeg\n"
+            "* minder appel"
         )
 
     def test_first_line_names_the_course_servings_and_time(self):
@@ -120,6 +116,85 @@ class TestWriteDescription:
 
     def test_drops_the_time_when_it_is_unknown(self):
         assert _first_line(_parts(time_minutes=None)) == "Ontbijt voor 2 personen."
+
+    @pytest.mark.parametrize(
+        ("minutes", "written"),
+        [
+            (5, "5 min"),
+            (59, "59 min"),
+            (60, "1 uur"),
+            (70, "1 uur 10 min"),
+            (90, "1 uur 30 min"),
+            (1440, "24 uur"),
+            (1535, "25 uur 35 min"),
+        ],
+    )
+    def test_writes_the_time_in_minutes_under_an_hour_in_hours_from_one(
+        self, minutes: int, written: str
+    ):
+        assert _first_line(_parts(time_minutes=minutes)) == (
+            f"Ontbijt voor 2 personen ca. {written}."
+        )
+
+    @pytest.mark.parametrize(
+        ("times", "line"),
+        [
+            pytest.param(
+                {
+                    "course": "Nagerecht",
+                    "servings": 12,
+                    "time_minutes": 1535,
+                    "preparation_minutes": 35,
+                    "inactive_minutes": 1440,
+                    "cooking_minutes": 60,
+                },
+                "Nagerecht voor 12 personen ca. 25 uur 35 min "
+                "(prepareren 35 min, inactief 24 uur, bereiden 1 uur).",
+                id="all three",
+            ),
+            pytest.param(
+                {
+                    "course": "Nagerecht",
+                    "servings": 4,
+                    "time_minutes": 90,
+                    "preparation_minutes": 30,
+                    "cooking_minutes": 60,
+                },
+                "Nagerecht voor 4 personen ca. 1 uur 30 min "
+                "(prepareren 30 min, bereiden 1 uur).",
+                id="preparation and cooking",
+            ),
+            pytest.param(
+                {"time_minutes": 130, "inactive_minutes": 120, "cooking_minutes": 10},
+                "Ontbijt voor 2 personen ca. 2 uur 10 min "
+                "(inactief 2 uur, bereiden 10 min).",
+                id="inactive and cooking",
+            ),
+            pytest.param(
+                {"time_minutes": 45, "preparation_minutes": 15},
+                "Ontbijt voor 2 personen ca. 45 min.",
+                id="one alone",
+            ),
+            pytest.param(
+                {
+                    "time_minutes": None,
+                    "preparation_minutes": 10,
+                    "cooking_minutes": 30,
+                },
+                "Ontbijt voor 2 personen ca. 40 min (prepareren 10 min, bereiden 30 min).",
+                id="their sum without a total",
+            ),
+            pytest.param(
+                {"time_minutes": None, "cooking_minutes": 20},
+                "Ontbijt voor 2 personen ca. 20 min.",
+                id="one alone without a total",
+            ),
+        ],
+    )
+    def test_names_the_times_given_apart_where_there_are_two_or_more(
+        self, times: dict[str, object], line: str
+    ):
+        assert _first_line(_parts(**times)) == line
 
     def test_course_is_hoofdgerecht_when_it_is_unknown(self):
         parts = _parts(course=None)
@@ -227,10 +302,10 @@ class TestWriteDescription:
             f"* {ingredient}."
         ]
 
-    def test_abbreviates_no_unit_in_the_steps_or_the_tips(self):
+    def test_abbreviates_no_unit_in_the_steps_or_the_notes(self):
         parts = _parts(
             steps=["Kook 1 liter water met 2 eetlepels zout."],
-            tips=[Tip(heading="Variatie", paragraphs=["Strooi er 50 gram kaas over."])],
+            notes=["Strooi er 50 gram kaas over."],
         )
 
         assert write_description(parts).endswith(
@@ -238,9 +313,9 @@ class TestWriteDescription:
             "\n"
             "Kook 1 liter water met 2 eetlepels zout.\n"
             "\n"
-            "# Variatie\n"
+            "# Aantekeningen\n"
             "\n"
-            "Strooi er 50 gram kaas over."
+            "* Strooi er 50 gram kaas over."
         )
 
     def test_writes_its_own_bullets_again_as_they_are(self):
@@ -309,27 +384,38 @@ class TestWriteDescription:
             "# Bereiden\n\nKook 0.5 liter water.\n\nDoe de pasta erin.\n\nGiet af."
         )
 
-    def test_each_tip_is_a_heading_and_its_paragraphs(self):
+    def test_the_notes_are_bullets_under_aantekeningen_as_written(self):
         parts = _parts(
-            tips=[
-                Tip(heading="bereidingstip", paragraphs=["Gebruik roomboter."]),
-                Tip(heading="Variatie", paragraphs=["Met kaas.", "Of met ham."]),
-            ]
+            notes=["175 graden 1 uur ong.", "0.5 liter melk", "minder", "Pan: 1/2 kilo"]
         )
 
         assert write_description(parts).endswith(
             "Bak de eieren.\n"
             "\n"
-            "# Bereidingstip\n"
+            "# Aantekeningen\n"
             "\n"
-            "Gebruik roomboter.\n"
-            "\n"
-            "# Variatie\n"
-            "\n"
-            "Met kaas.\n"
-            "\n"
-            "Of met ham."
+            "* 175 graden 1 uur ong.\n"
+            "* 0.5 liter melk\n"
+            "* minder\n"
+            "* Pan: 1/2 kilo"
         )
+
+    def test_a_card_with_notes_alerts_to_them_after_its_first_line(self):
+        parts = _parts(notes=["minder zout"])
+
+        assert write_description(parts).startswith(
+            "Ontbijt voor 2 personen ca. 10 min.\n"
+            "\n"
+            "Let op: lees de aantekeningen onderaan voordat je begint.\n"
+            "\n"
+            "# Ingrediënten\n"
+        )
+
+    def test_a_card_without_notes_has_no_alert_and_no_heading_for_them(self):
+        description = write_description(_parts(notes=[]))
+
+        assert "Let op" not in description
+        assert "Aantekeningen" not in description
 
     def test_every_part_is_one_line_its_whitespace_one_space(self):
         parts = _parts(
@@ -339,11 +425,13 @@ class TestWriteDescription:
                 IngredientGroup(heading="Voor  de\nsaus ", ingredients=["1\nui"])
             ],
             steps=["Bak de\neieren.  ", " Serveer\n\nwarm."],
-            tips=[Tip(heading=" Variatie\n", paragraphs=["Met\n kaas."])],
+            notes=[" met\n kaas\n\n"],
         )
 
         assert write_description(parts) == (
             "Lunch voor 2 personen ca. 10 min.\n"
+            "\n"
+            "Let op: lees de aantekeningen onderaan voordat je begint.\n"
             "\n"
             "# Ingrediënten\n"
             "\n"
@@ -359,9 +447,9 @@ class TestWriteDescription:
             "\n"
             "Serveer warm.\n"
             "\n"
-            "# Variatie\n"
+            "# Aantekeningen\n"
             "\n"
-            "Met kaas."
+            "* met kaas"
         )
 
     def test_writes_no_title(self):

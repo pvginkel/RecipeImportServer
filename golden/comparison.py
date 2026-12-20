@@ -2,9 +2,12 @@
 
 A page in Dutch is compared as the design compares:
 
-- The title, the course, the servings and the time, exactly.
+- The title, the course, the servings, the time and each time named apart,
+  exactly.
 - Each ingredient line, after normalising its spaces, under its group.
-- The ingredient groups and the tips present: the same headings.
+- The ingredient groups: the same headings.
+- The notes there where the kept card has them, and only there; their number
+  and their words free.
 - The steps' text close to the kept card's: their words' similarity (below) at
   least ``STEPS_BAR``. No two kept cards' steps reach it.
 - The steps in several paragraphs where the kept card's are: a draft that runs
@@ -12,12 +15,12 @@ A page in Dutch is compared as the design compares:
 - The picture the kept card names.
 
 A page not in Dutch, by its ``<html lang>``, is translated anew on every draft,
-its title and its lines worded otherwise each time. Its title is the same dish
-by the grader (``grader.py``), the wording free. Its ingredient lines, its
-groups and its tips are paired with the kept card's in their places: as many of
-each, each ingredient line's amounts, its numbers, exactly, and each ingredient
-line and each group's and tip's heading the same ingredient, group or tip by
-the grader, the wording free. Its other fields are compared as a Dutch page's.
+its lines worded otherwise each time; its title, which is never translated, is
+compared exactly. Its ingredient lines and its groups are paired with the kept
+card's in their places: as many of each, each ingredient line's amounts, its
+numbers, exactly, and each ingredient line and each group's heading the same
+ingredient or group by the grader (``grader.py``), the wording free. Its other
+fields are compared as a Dutch page's.
 
 The steps' similarity is difflib's ratio of the two texts' words, lowercased,
 taken as sequences: twice the words the longest matching blocks hold, over the
@@ -76,8 +79,7 @@ def differences(
 
 def recipe_differences(kept: RecipeParts, draft: RecipeParts) -> list[Difference]:
     """Every part but the picture in which a Dutch recipe's draft is not the kept card."""
-    found = _exactly("title", kept.title, draft.title)
-    found.extend(_course_servings_and_time(kept, draft))
+    found = _title_course_servings_and_times(kept, draft)
     found.extend(
         _exactly("ingredients", _lines(kept.ingredients), _lines(draft.ingredients))
     )
@@ -98,13 +100,7 @@ def recipe_differences(kept: RecipeParts, draft: RecipeParts) -> list[Difference
                     _lines(draft_groups[group.heading].ingredients),
                 )
             )
-    found.extend(
-        _exactly(
-            "tips",
-            [tip.heading for tip in kept.tips],
-            [tip.heading for tip in draft.tips],
-        )
-    )
+    found.extend(_notes(kept, draft))
     found.extend(_steps(kept, draft))
     return found
 
@@ -118,9 +114,8 @@ def translated_differences(
 ) -> list[Difference]:
     """Every field in which a translated page's draft is not the kept card.
 
-    Its title by the grader's verdict; its ingredient lines, groups and tips
-    by their places, their amounts and the grader's verdicts; its other fields
-    as a Dutch page's.
+    Its ingredient lines and groups by their places, their amounts and the
+    grader's verdicts; its other fields as a Dutch page's.
     """
     return [
         *translated_recipe_differences(kept, draft, grader),
@@ -132,8 +127,8 @@ def translated_recipe_differences(
     kept: RecipeParts, draft: RecipeParts, grader: Grader
 ) -> list[Difference]:
     """Every part but the picture in which a translated recipe's draft is not the kept card."""
-    found = _course_servings_and_time(kept, draft)
-    pairs = [Pair("title", "dish", kept.title, draft.title)]
+    found = _title_course_servings_and_times(kept, draft)
+    pairs: list[Pair] = []
     sections = [("ingredients", kept.ingredients, draft.ingredients)]
     if len(kept.ingredient_groups) == len(draft.ingredient_groups):
         for number, (kept_group, draft_group) in enumerate(
@@ -179,21 +174,7 @@ def translated_recipe_differences(
             pairs.append(
                 Pair(f"{field}, line {number}", "ingredient", kept_line, draft_line)
             )
-    if len(kept.tips) == len(draft.tips):
-        pairs.extend(
-            Pair(f"tip {number}", "tip", kept_tip.heading, draft_tip.heading)
-            for number, (kept_tip, draft_tip) in enumerate(
-                zip(kept.tips, draft.tips, strict=True), 1
-            )
-        )
-    else:
-        found.append(
-            Difference(
-                "tips",
-                [tip.heading for tip in kept.tips],
-                [tip.heading for tip in draft.tips],
-            )
-        )
+    found.extend(_notes(kept, draft))
     found.extend(
         Difference(
             f"{pair.field}, not the same {pair.kind}: {verdict.reason}",
@@ -256,15 +237,28 @@ def steps_similarity(kept: list[str], draft: list[str]) -> float:
     ).ratio()
 
 
-def _course_servings_and_time(
+def _title_course_servings_and_times(
     kept: RecipeParts, draft: RecipeParts
 ) -> list[Difference]:
-    """The course, the servings and the time, exactly."""
+    """The title, the course, the servings, the time and the times named apart, exactly."""
     return [
+        *_exactly("title", kept.title, draft.title),
         *_exactly("course", kept.course, draft.course),
         *_exactly("servings", kept.servings, draft.servings),
         *_exactly("time", kept.time_minutes, draft.time_minutes),
+        *_exactly(
+            "preparation time", kept.preparation_minutes, draft.preparation_minutes
+        ),
+        *_exactly("inactive time", kept.inactive_minutes, draft.inactive_minutes),
+        *_exactly("cooking time", kept.cooking_minutes, draft.cooking_minutes),
     ]
+
+
+def _notes(kept: RecipeParts, draft: RecipeParts) -> list[Difference]:
+    """Notes where the kept card has none, or none where it has them."""
+    if bool(kept.notes) == bool(draft.notes):
+        return []
+    return [Difference("notes", kept.notes, draft.notes)]
 
 
 def _steps(kept: RecipeParts, draft: RecipeParts) -> list[Difference]:

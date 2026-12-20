@@ -2,13 +2,13 @@
 
 The recipe is written for the tests: the kept card's translation of an
 English page, and another translation of it worded otherwise, as a second
-draft of that page is.
+draft of that page is; the title, never translated, is the page's in both.
 """
 
 import pytest
 
 from app.services.container import ServiceContainer
-from app.services.recipe_card import IngredientGroup, RecipeParts, Tip
+from app.services.recipe_card import IngredientGroup, RecipeParts
 from comparison import translated_differences
 from grader import Grader
 
@@ -23,10 +23,13 @@ _STEPS = [
     "vorm en bak het brood in 1 uur gaar.",
 ]
 _KEPT = RecipeParts(
-    title="Bananenbrood met citroenglazuur",
+    title="Banana bread with lemon icing",
     course="Nagerecht",
     servings=8,
     time_minutes=75,
+    preparation_minutes=15,
+    inactive_minutes=None,
+    cooking_minutes=60,
     ingredients=[
         "100 gram zachte boter, plus extra om in te vetten",
         "175 gram lichtbruine basterdsuiker",
@@ -43,16 +46,10 @@ _KEPT = RecipeParts(
         )
     ],
     steps=_STEPS,
-    tips=[
-        Tip(
-            heading="Van tevoren maken",
-            paragraphs=["In een luchtdichte trommel blijft het brood drie dagen goed."],
-        )
-    ],
+    notes=[],
 )
 _RETRANSLATED = _KEPT.model_copy(
     update={
-        "title": "Bananenbrood met een glazuur van citroen",
         "ingredients": [
             "100 gram boter, zacht, plus wat extra om in te vetten",
             "175 gram lichte basterdsuiker",
@@ -66,15 +63,6 @@ _RETRANSLATED = _KEPT.model_copy(
             IngredientGroup(
                 heading="Glazuur",
                 ingredients=["50 gram poedersuiker", "1 eetlepel vers citroensap"],
-            )
-        ],
-        "tips": [
-            Tip(
-                heading="Vooruit werken",
-                paragraphs=[
-                    "Het brood blijft tot drie dagen goed in een goed afgesloten "
-                    "trommel."
-                ],
             )
         ],
     }
@@ -110,19 +98,20 @@ class TestTranslatedDifferences:
             "2 eetlepels rum",
         )
 
-    def test_fails_a_card_with_another_dishs_title(self, grader: Grader) -> None:
+    def test_names_a_title_translated(self, grader: Grader) -> None:
         draft = _RETRANSLATED.model_copy(
-            update={"title": "Bananenpannenkoekjes met citroenglazuur"}
+            update={"title": "Bananenbrood met citroenglazuur"}
         )
 
         found = translated_differences(_KEPT, _PICTURE, draft, _PICTURE, grader)
 
-        assert len(found) == 1, "\n".join(str(difference) for difference in found)
-        assert found[0].field.startswith("title, not the same dish: ")
-        assert (found[0].kept, found[0].draft) == (
-            "Bananenbrood met citroenglazuur",
-            "Bananenpannenkoekjes met citroenglazuur",
-        )
+        assert [(d.field, d.kept, d.draft) for d in found] == [
+            (
+                "title",
+                "Banana bread with lemon icing",
+                "Bananenbrood met citroenglazuur",
+            )
+        ]
 
     def test_names_another_amount_of_the_same_ingredient(self, grader: Grader) -> None:
         ingredients = list(_RETRANSLATED.ingredients)

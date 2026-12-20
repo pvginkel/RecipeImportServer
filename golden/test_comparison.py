@@ -1,11 +1,18 @@
-"""The check's comparison: what it holds a draft to, and the steps' bar."""
+"""The check's comparison: what it holds a draft to, and the steps' bar.
+
+A translated card is compared here only where the grader has no line to judge,
+so that no test calls OpenAI: its title, its course, servings and times, and
+its notes, which it compares as a Dutch card's. Its graded lines are
+``test_grader.py``'s, a live test.
+"""
 
 from itertools import permutations
 from pathlib import Path
 
 import pytest
 
-from app.services.recipe_card import IngredientGroup, RecipeParts, Tip
+from app.services.container import ServiceContainer
+from app.services.recipe_card import IngredientGroup, RecipeParts
 from comparison import (
     BOX_BAR,
     STEPS_BAR,
@@ -15,20 +22,25 @@ from comparison import (
     in_dutch,
     photo_picture_differences,
     steps_similarity,
+    translated_recipe_differences,
 )
+from grader import Grader
 from kept_cards import KeptCard, PhotoPicture, kept_card_paths
 
 _PARTS = RecipeParts(
     title="Soep van de dag",
     course="Voorgerecht",
     servings=2,
-    time_minutes=20,
+    time_minutes=50,
+    preparation_minutes=20,
+    inactive_minutes=None,
+    cooking_minutes=30,
     ingredients=["1 ui", "½ liter bouillon"],
     ingredient_groups=[
         IngredientGroup(heading="Voor de croutons", ingredients=["1 snee brood"])
     ],
     steps=["Snipper de ui en fruit hem glazig.", "Kook de soep in tien minuten."],
-    tips=[Tip(heading="Variatie", paragraphs=["Met room."])],
+    notes=["minder zout", "1 ui: of 2 sjalotjes"],
 )
 _PICTURE = "https://pictures.example.com/soep.jpg"
 
@@ -91,6 +103,11 @@ class TestDifferences:
             pytest.param({"servings": 4}, "servings", id="servings"),
             pytest.param({"time_minutes": None}, "time", id="time"),
             pytest.param(
+                {"preparation_minutes": 25}, "preparation time", id="preparation time"
+            ),
+            pytest.param({"inactive_minutes": 60}, "inactive time", id="inactive time"),
+            pytest.param({"cooking_minutes": None}, "cooking time", id="cooking time"),
+            pytest.param(
                 {"ingredients": ["1 ui", "½ liter groentebouillon"]},
                 "ingredients",
                 id="an ingredient line",
@@ -109,7 +126,7 @@ class TestDifferences:
                 "ingredients under 'Voor de croutons'",
                 id="a group's line",
             ),
-            pytest.param({"tips": []}, "tips", id="a tip missing"),
+            pytest.param({"notes": []}, "notes", id="the notes missing"),
         ],
     )
     def test_names_a_field_held_exactly(
@@ -120,6 +137,20 @@ class TestDifferences:
         found = differences(_PARTS, _PICTURE, draft, _PICTURE)
 
         assert [difference.field for difference in found] == [field]
+
+    def test_takes_notes_worded_and_counted_otherwise(self) -> None:
+        draft = _PARTS.model_copy(update={"notes": ["Minder zout."]})
+
+        assert differences(_PARTS, _PICTURE, draft, _PICTURE) == []
+
+    def test_names_notes_where_the_kept_card_has_none(self) -> None:
+        kept = _PARTS.model_copy(update={"notes": []})
+
+        found = differences(kept, _PICTURE, _PARTS, _PICTURE)
+
+        assert [(d.field, d.kept, d.draft) for d in found] == [
+            ("notes", [], _PARTS.notes)
+        ]
 
     def test_names_another_picture(self) -> None:
         found = differences(_PARTS, _PICTURE, _PARTS, None)
@@ -137,6 +168,43 @@ class TestDifferences:
         assert len(found) == 1
         assert found[0].field.startswith("steps, similarity ")
         assert found[0].draft == steps
+
+
+# A translated card with no ingredient line or group: no line for the grader
+_UNGRADED = _PARTS.model_copy(
+    update={"title": "Soup of the day", "ingredients": [], "ingredient_groups": []}
+)
+
+
+@pytest.fixture
+def grader(container: ServiceContainer) -> Grader:
+    """The grader, on the app's OpenAI service, which a run without a live test gives no key."""
+    return Grader(container.openai_service())
+
+
+class TestTranslatedRecipeDifferences:
+    def test_finds_none_in_the_same_card(self, grader: Grader) -> None:
+        assert translated_recipe_differences(_UNGRADED, _UNGRADED, grader) == []
+
+    @pytest.mark.parametrize(
+        ("update", "field"),
+        [
+            pytest.param(
+                {"title": "Soep van de dag"}, "title", id="a title translated"
+            ),
+            pytest.param({"time_minutes": 60}, "time", id="time"),
+            pytest.param({"inactive_minutes": 10}, "inactive time", id="inactive time"),
+            pytest.param({"notes": []}, "notes", id="the notes missing"),
+        ],
+    )
+    def test_names_a_field_held_exactly(
+        self, grader: Grader, update: dict[str, object], field: str
+    ) -> None:
+        draft = _UNGRADED.model_copy(update=update)
+
+        found = translated_recipe_differences(_UNGRADED, draft, grader)
+
+        assert [difference.field for difference in found] == [field]
 
 
 _BOX = PhotoPicture(photo=0, left=100, top=100, right=300, bottom=200)

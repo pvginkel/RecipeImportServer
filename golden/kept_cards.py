@@ -8,6 +8,11 @@ title, the servings and the picture, a blank line, and the card's description,
 which the template writes. The paper recipes are in its ``paper/``
 (``paper.py``), each one's card in the same shape. The pages, the photos and
 the cards are not this public repo's to hold.
+
+The description is read as the template writes it (``recipe_card.py``): its
+first line, the time in it in minutes or in hours and minutes and the times
+named apart in brackets; the alert where the card has notes; the ingredients
+and their groups; the steps; and the notes, each a bullet under Aantekeningen.
 """
 
 import os
@@ -18,7 +23,6 @@ from pathlib import Path
 from app.services.recipe_card import (
     IngredientGroup,
     RecipeParts,
-    Tip,
     write_description,
 )
 
@@ -35,13 +39,25 @@ _CARD = re.compile(
     r"(?P<description>.*)\n",
     re.DOTALL,
 )
+_DURATION = r"[0-9]+ uur(?: [0-9]+ min)?|[0-9]+ min"
 _FIRST_LINE = re.compile(
     r"(?P<course>.+?) voor (?P<servings>[0-9]+) (?:persoon|personen)"
-    r"(?: ca\. (?P<minutes>[0-9]+) min)?\."
+    rf"(?: ca\. (?P<time>{_DURATION})(?: \((?P<times>[^)]*)\))?)?\."
 )
+_HOURS_AND_MINUTES = re.compile(
+    r"(?P<hours>[0-9]+) uur(?: (?P<rest>[0-9]+) min)?|(?P<minutes>[0-9]+) min"
+)
+# Each time named apart, by the word the card names it with
+_TIMES_APART = {
+    "prepareren": "preparation_minutes",
+    "inactief": "inactive_minutes",
+    "bereiden": "cooking_minutes",
+}
 
+_ALERT = "Let op: lees de aantekeningen onderaan voordat je begint."
 _INGREDIENTS = "# Ingrediënten"
 _STEPS = "# Bereiden"
+_NOTES = "# Aantekeningen"
 
 
 @dataclass(frozen=True)
@@ -69,12 +85,11 @@ class KeptCard:
 
     def text(self) -> str:
         """The card in the kept cards' shape, its description the template's."""
-        return (
-            f"Title: {self.parts.title}\n"
-            f"Persons: {self.parts.servings}\n"
-            f"Image: {self.picture or ''}\n"
-            "\n"
-            f"{write_description(self.parts)}\n"
+        return card_text(
+            self.parts.title,
+            self.parts.servings,
+            self.picture,
+            write_description(self.parts),
         )
 
 
@@ -107,6 +122,21 @@ class PhotoPicture:
         photo, left, top, right, bottom = (int(number) for number in numbers)
         return cls(photo=photo, left=left, top=top, right=right, bottom=bottom)
 
+    def line(self) -> str:
+        """The ``Image:`` line that names this picture, as ``read`` reads it."""
+        return f"{self.photo} {self.left} {self.top} {self.right} {self.bottom}"
+
+
+def card_text(title: str, servings: int, picture: str | None, description: str) -> str:
+    """A card in the kept cards' shape: its header, a blank line and its description."""
+    return (
+        f"Title: {title}\n"
+        f"Persons: {servings}\n"
+        f"Image: {picture or ''}\n"
+        "\n"
+        f"{description}\n"
+    )
+
 
 def kept_card_paths() -> list[Path]:
     """The golden folder's kept cards, by name."""
@@ -124,29 +154,63 @@ def read_description(title: str, description: str) -> RecipeParts:
     Raises:
         ValueError: If the description is not in today's format
     """
-    first_line, heading, *blocks = description.split("\n\n")
+    first_line, *blocks = description.split("\n\n")
     first = _FIRST_LINE.fullmatch(first_line)
     if first is None:
         raise ValueError(f"The first line is not today's: {first_line!r}")
-    if heading != _INGREDIENTS:
+    alerted = blocks[:1] == [_ALERT]
+    if alerted:
+        blocks = blocks[1:]
+    if blocks[:1] != [_INGREDIENTS]:
         raise ValueError(f"{_INGREDIENTS!r} does not follow the first line")
+    blocks = blocks[1:]
     if _STEPS not in blocks:
         raise ValueError(f"The description has no {_STEPS!r}")
 
     at_steps = blocks.index(_STEPS)
     ingredients, groups = _read_ingredients(blocks[:at_steps])
-    steps, tips = _read_steps(blocks[at_steps + 1 :])
-    minutes = first["minutes"]
+    steps, notes = _read_steps(blocks[at_steps + 1 :])
+    if alerted != bool(notes):
+        raise ValueError(
+            f"The alert {_ALERT!r} is there where the card has no notes, or "
+            "missing where it has them"
+        )
+    time = first["time"]
+    times_apart = _read_times_apart(first["times"] or "")
     return RecipeParts(
         title=title,
         course=first["course"],
         servings=int(first["servings"]),
-        time_minutes=None if minutes is None else int(minutes),
+        time_minutes=None if time is None else _read_duration(time),
+        preparation_minutes=times_apart.get("preparation_minutes"),
+        inactive_minutes=times_apart.get("inactive_minutes"),
+        cooking_minutes=times_apart.get("cooking_minutes"),
         ingredients=ingredients,
         ingredient_groups=groups,
         steps=steps,
-        tips=tips,
+        notes=notes,
     )
+
+
+def _read_duration(duration: str) -> int:
+    """The minutes of a time as the card writes it: ``45 min``, ``1 uur 10 min``."""
+    written = _HOURS_AND_MINUTES.fullmatch(duration)
+    if written is None:
+        raise ValueError(f"Not a time in minutes or in hours and minutes: {duration!r}")
+    if written["minutes"] is not None:
+        return int(written["minutes"])
+    return int(written["hours"]) * 60 + int(written["rest"] or 0)
+
+
+def _read_times_apart(times: str) -> dict[str, int]:
+    """The times named apart in the first line's brackets, by their parts' names."""
+    read: dict[str, int] = {}
+    for time in times.split(", ") if times else []:
+        name, _, duration = time.partition(" ")
+        if name not in _TIMES_APART or _TIMES_APART[name] in read:
+            raise ValueError(f"Not a time named apart: {time!r} in {times!r}")
+        read[_TIMES_APART[name]] = _read_duration(duration)
+    return read
 
 
 def _read_ingredients(blocks: list[str]) -> tuple[list[str], list[IngredientGroup]]:
@@ -169,13 +233,23 @@ def _read_bullet(line: str) -> str:
     return line[2:-1]
 
 
-def _read_steps(blocks: list[str]) -> tuple[list[str], list[Tip]]:
-    """The steps, and the tips after them."""
-    steps: list[str] = []
-    tips: list[Tip] = []
-    for block in blocks:
-        if block.startswith("# "):
-            tips.append(Tip(heading=block[2:], paragraphs=[]))
-        else:
-            (tips[-1].paragraphs if tips else steps).append(block)
-    return steps, tips
+def _read_steps(blocks: list[str]) -> tuple[list[str], list[str]]:
+    """The steps, and the notes after them: one block of bullets under Aantekeningen."""
+    steps = blocks
+    notes: list[str] = []
+    if _NOTES in blocks:
+        at_notes = blocks.index(_NOTES)
+        steps, bullets = blocks[:at_notes], blocks[at_notes + 1 :]
+        if len(bullets) != 1:
+            raise ValueError(f"{_NOTES!r} is not followed by one block of bullets")
+        notes = [_read_note(line) for line in bullets[0].split("\n")]
+    for step in steps:
+        if step.startswith("# "):
+            raise ValueError(f"A heading among the steps: {step!r}")
+    return steps, notes
+
+
+def _read_note(line: str) -> str:
+    if not line.startswith("* "):
+        raise ValueError(f"Not a note's bullet: {line!r}")
+    return line[2:]

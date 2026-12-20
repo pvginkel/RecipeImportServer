@@ -5,21 +5,23 @@ golden pages are: every ``<script>`` but the JSON-LD and every ``<style>`` is
 removed, and each ``<svg>`` emptied; the rest of the page, its JSON-LD
 included, goes to the model. In one call the model fills in the recipe's parts
 by a JSON schema (structured outputs), names the picture among the page's own,
-and picks the list among the board's, which the schema names. The template
-writes the card's description from the parts. The page's tips are left off the
-card: the schema has no part for them. Where no ingredient is outside a group
-and the first group is headed Ingrediënten, as the card heads its ingredients,
-that group's lines are the ingredients, so that the card never repeats its
-heading.
+and picks the list among the board's, which the schema names. The parts hold
+the recipe's total time and, where the page names them apart, its preparation,
+inactive and cooking times; a page not in Dutch is translated, but for its
+title. The template writes the card's description from the parts. The page's
+tips are left off the card: the schema has no part for them, and the card has
+no notes. Where no ingredient is outside a group and the first group is headed
+Ingrediënten, as the card heads its ingredients, that group's lines are the
+ingredients, so that the card never repeats its heading.
 
 Photos of a paper recipe's pages go to the model in their order, in one call,
 each as it was sent, never turned, with its size: the picture's box is in its
 pixels. The draft is a page's, read the same way, but for two parts. The notes
-written on a printed recipe are its one tip, under Aantekeningen. Its picture
-is a box on one of the photos, which the model names by its place among them;
-the box is kept inside that photo. The photos travel in the task's arguments,
-which the service drops once the task has run, never in the task itself, which
-it keeps.
+written on a printed recipe are its card's notes, under Aantekeningen, a note
+beside a line of the card after that line and a colon. Its picture is a box on
+one of the photos, which the model names by its place among them; the box is
+kept inside that photo. The photos travel in the task's arguments, which the
+service drops once the task has run, never in the task itself, which it keeps.
 """
 
 import re
@@ -44,7 +46,6 @@ from app.services.recipe_card import (
     INGREDIENTS_HEADING,
     Recipe,
     RecipeParts,
-    Tip,
     write_description,
 )
 from app.services.task_service import TaskService
@@ -56,9 +57,6 @@ _SCRIPT = re.compile(r"<script\b(?P<attributes>[^>]*)>.*?</script\s*>", re.I | r
 _JSON_LD = re.compile(r"""\btype\s*=\s*["']?application/ld\+json\b""", re.I)
 _STYLE = re.compile(r"<style\b[^>]*>.*?</style\s*>", re.I | re.S)
 _SVG_TAG = re.compile(r"<(?P<closing>/?)svg\b[^>]*?(?P<empty>/?)>", re.I)
-
-# The heading of the tip that holds the notes written on a printed recipe
-NOTES_HEADING = "Aantekeningen"
 
 _INSTRUCTIONS = """\
 You turn a recipe page into the parts of a card in a Dutch recipe book on \
@@ -78,19 +76,20 @@ correct, rephrase, shorten, complete or merge anything. Splitting a \
 preparation the page runs on as one block into its steps, as the steps part \
 below says, changes none of its words: do it.
 
-A page not in Dutch is translated into Dutch, every part of it, as a Dutch \
-recipe site would word it, and its title and its headings word for word \
-where Dutch allows, in the order of the page's words, such as Appel- en \
-bramencrumble for Apple and blackberry crumble and Voor de vulling for For \
-the filling. Every amount is then in grams and millilitres alone: where the \
-page gives a metric amount beside another, such as 25g/1oz, keep the metric \
-one and drop the other; convert ounces, pounds, cups, fluid ounces and pints \
-to grams or millilitres. Teaspoons and tablespoons stay spoons. Write the \
-units abbreviated, as the card does, such as 25 g boter, 350 ml melk, 1 tl \
-kaneel and 2 el olie, and temperatures in degrees Celsius.
+A page not in Dutch is translated into Dutch, every part of it but its \
+title (below), as a Dutch recipe site would word it, and its headings word \
+for word where Dutch allows, in the order of the page's words, such as Voor \
+de vulling for For the filling. Every amount is then in grams and \
+millilitres alone: where the page gives a metric amount beside another, such \
+as 25g/1oz, keep the metric one and drop the other; convert ounces, pounds, \
+cups, fluid ounces and pints to grams or millilitres. Teaspoons and \
+tablespoons stay spoons. Write the units abbreviated, as the card does, such \
+as 25 g boter, 350 ml melk, 1 tl kaneel and 2 el olie, and temperatures in \
+degrees Celsius.
 
 The parts:
-- title: the recipe's name, as the page's heading shows it.
+- title: the recipe's name, as the page's heading shows it, in the page's \
+own language: never translated, also where the rest of the card is.
 - course: the course the page names for the recipe, such as its JSON-LD's \
 recipeCategory, in Dutch, such as Hoofdgerecht, Voorgerecht, Bijgerecht, \
 Nagerecht, Lunch or Ontbijt; null where the page names none.
@@ -98,9 +97,24 @@ Nagerecht, Lunch or Ontbijt; null where the page names none.
 "Voor 4 personen" or "Serves 4", and not the JSON-LD's recipeYield where the \
 two differ; the first number of a range.
 - time_minutes: the recipe's total time in minutes, as the page gives it \
-(PT40M is 40, "10 + 30 minuten" is 40); where it gives only the times of the \
-recipe's parts, such as its preparation and its cooking, their sum; null \
-where the page gives no time.
+(PT40M is 40, "10 + 30 minuten" is 40, "Total Time: 25 hr 35 min" is 1535); \
+where it gives only the times of the recipe's parts, such as its preparation \
+and its cooking, their sum; null where the page gives no time.
+- preparation_minutes, inactive_minutes and cooking_minutes: where the page \
+names the recipe's times apart, each of them in minutes, put by what the \
+time is, not by what the page calls it. preparation_minutes is the work by \
+hand, such as Prep, Prepare, Bereidingstijd or the JSON-LD's prepTime; \
+inactive_minutes the wait while the dish rests, rises, cools, sets or \
+marinates, such as Inactive, Wachttijd or Rusttijd; cooking_minutes the time \
+on the heat or in the oven, such as Cook, Oventijd, Kooktijd, Baktijd or the \
+JSON-LD's cookTime. Each is null where the page does not name that time \
+apart, and all three are null where the page gives one time alone, such as \
+"30 min. bereiden", "30 minuten" or the JSON-LD's totalTime alone. So the \
+JSON-LD's prepTime PT30M and cookTime PT1H, shown as "Prepare: less than 30 \
+mins" and "Cook: 30 mins to 1 hour", are 30 and 60, inactive_minutes null; \
+"10 + 30 minuten" with "Bereidingstijd: 10 minuten" and "oventijd: 30 \
+minuten" is 10 and 30, inactive_minutes null; and "Total Time: 25 hr 35 min, \
+Prep: 35 min, Inactive: 24 hr, Cook: 1 hr" is 35, 1440 and 60.
 - ingredients: each ingredient one line, as the page's ingredient list shows \
 it, its amount, unit and note included, such as "6 sjalotjes (in kwarten)". \
 The list the page shows comes before the JSON-LD's recipeIngredient, which \
@@ -160,28 +174,29 @@ A recipe in Dutch keeps its words: write the ingredients and the steps \
 exactly as the paper words them, its slips and typos included, its \
 abbreviations and fractions as written, and its words apart or together as \
 written: a compound written in two parts stays in two, such as kippen soep. \
-Do not correct, rephrase, shorten, complete or merge anything. Splitting a preparation the paper runs on as one \
-block into its steps, as the steps part below says, changes none of its \
-words: do it.
+Do not correct, rephrase, shorten, complete or merge anything. Splitting a \
+preparation the paper runs on as one block into its steps, as the steps part \
+below says, changes none of its words: do it.
 
-A recipe not in Dutch is translated into Dutch, every part of it, as a Dutch \
-recipe site would word it, and its title and its headings word for word \
-where Dutch allows, in the order of the paper's words, such as Appel- en \
-bramencrumble for Apple and blackberry crumble and Voor de vulling for For \
-the filling. Every amount is then in grams and millilitres alone: where the \
-paper gives a metric amount beside another, such as 25g/1oz, keep the metric \
-one and drop the other; convert ounces, pounds, cups, fluid ounces and pints \
-to grams or millilitres, each rounded to the whole gram or millilitre: an \
-ounce is 28.35 g and a pound 16 ounces; a cup of a liquid is 240 ml, and a \
-cup of anything else is what it weighs in grams, such as 125 g of flour or \
-200 g of sugar. Teaspoons and tablespoons stay spoons. Write the units \
-abbreviated, as the card does, such as 25 g boter, 350 ml melk, 1 tl kaneel \
-and 2 el olie, and temperatures in degrees Celsius.
+A recipe not in Dutch is translated into Dutch, every part of it but its \
+title (below), as a Dutch recipe site would word it, and its headings word \
+for word where Dutch allows, in the order of the paper's words, such as Voor \
+de vulling for For the filling. Every amount is then in grams and \
+millilitres alone: where the paper gives a metric amount beside another, \
+such as 25g/1oz, keep the metric one and drop the other; convert ounces, \
+pounds, cups, fluid ounces and pints to grams or millilitres, each rounded \
+to the whole gram or millilitre: an ounce is 28.35 g and a pound 16 ounces; \
+a cup of a liquid is 240 ml, and a cup of anything else is what it weighs \
+in grams, such as 125 g of flour or 200 g of sugar. Teaspoons and \
+tablespoons stay spoons. Write the units abbreviated, as the card does, such \
+as 25 g boter, 350 ml melk, 1 tl kaneel and 2 el olie, and temperatures in \
+degrees Celsius.
 
 The parts:
-- title: the recipe's name, as the paper heads it. Where the paper names \
-none, as a handwritten recipe often does, its first line already an \
-ingredient, the dish's plain name as a Dutch cook calls it: its main \
+- title: the recipe's name, as the paper heads it, in the paper's own \
+language: never translated, also where the rest of the card is. Where the \
+paper names none, as a handwritten recipe often does, its first line already \
+an ingredient, the dish's plain name as a Dutch cook calls it: its main \
 ingredient and its kind of dish, in one word where Dutch allows, such as \
 Perentaart, Bananenbrood or Kippensoep.
 - course: the course the paper names for the recipe, in Dutch, such as \
@@ -193,10 +208,25 @@ first number of a range. Where it names none, as a cake's yield does not, \
 the number of persons its amounts serve: a whole cake or tart, round or on a \
 baking tray, serves 12.
 - time_minutes: the recipe's total time in minutes, as the paper gives it \
-("Total Time: 1 hr 10 min" is 70); where it gives only the times of the \
-recipe's parts, such as its preparation and its cooking, their sum; null \
-where the paper gives the recipe no time. A time a step names, such as how \
-long the dish is in the oven, is no time of the recipe's.
+("Total Time: 1 hr 10 min" is 70, "Total Time: 25 hr 35 min" is 1535); where \
+it gives only the times of the recipe's parts, such as its preparation and \
+its cooking, their sum; null where the paper gives the recipe no time. A \
+time a step names, such as how long the dish is in the oven, is no time of \
+the recipe's.
+- preparation_minutes, inactive_minutes and cooking_minutes: where the paper \
+names the recipe's times apart, each of them in minutes, put by what the \
+time is, not by what the paper calls it. preparation_minutes is the work by \
+hand, such as Prep, Prepare or Bereidingstijd; inactive_minutes the wait \
+while the dish rests, rises, cools, sets or marinates, such as Inactive, \
+Wachttijd or Rusttijd; cooking_minutes the time on the heat or in the oven, \
+such as Cook, Oventijd, Kooktijd or Baktijd. Each is null where the paper \
+does not name that time apart, and all three are null where the paper gives \
+one time alone, such as "30 minuten". So "Total Time: 25 hr 35 min, Prep: 35 \
+min, Inactive: 24 hr, Cook: 1 hr" is 35, 1440 and 60; "Prepare: less than 30 \
+mins" and "Cook: 30 mins to 1 hour" are 30 and 60, inactive_minutes null; and \
+"10 + 30 minuten" with "Bereidingstijd: 10 minuten" and "Oventijd: 30 \
+minuten" is 10 and 30, inactive_minutes null. A time a step names is none \
+of these either.
 - ingredients: each ingredient one line, as the paper's ingredient list \
 shows it, its amount, unit and note included. The ingredients before the \
 paper's first group heading go here.
@@ -209,7 +239,10 @@ numbers: as the paper parts them, and where the paper runs its preparation \
 on as one block, that block split into its steps, each one stage of the \
 work, such as making the sauce or serving the dish: the sentence or the few \
 sentences of that stage together, not a paragraph for every short sentence. \
-The paper's words are kept: nothing reworded, dropped or added.
+Directions printed as one long paragraph, as a printed recipe's often are, \
+are such a block, never one step: split them into a paragraph for each \
+stage, such as heating the oven, making the batter, baking or cooling. The \
+paper's words are kept: nothing reworded, dropped or added.
 - notes: each note written by hand on a printed recipe, from the top of the \
 paper down: line, the card's line the note stands beside, worded as you give \
 it in the other parts, or null for a note beside no line of the recipe; and \
@@ -467,8 +500,8 @@ def read_answer(answer: str, link: str, lists: list[str]) -> DraftSchema:
             f"OpenAI picked {drafted.list!r}, which is none of the board's lists",
         )
     drafted = _first_group_ungrouped(drafted)
-    # The page's tips are left off its card
-    parts = RecipeParts(**drafted.model_dump(exclude={"picture", "list"}), tips=[])
+    # A page's card has no notes: the page's tips are left off it
+    parts = RecipeParts(**drafted.model_dump(exclude={"picture", "list"}), notes=[])
     return DraftSchema(
         title=parts.title,
         description=write_description(parts),
@@ -508,8 +541,7 @@ def read_photos_answer(
         for note in drafted.notes
     ]
     parts = RecipeParts(
-        **drafted.model_dump(exclude={"notes", "picture", "list"}),
-        tips=[Tip(heading=NOTES_HEADING, paragraphs=notes)] if notes else [],
+        **drafted.model_dump(exclude={"notes", "picture", "list"}), notes=notes
     )
     return DraftFromPhotosSchema(
         title=parts.title,

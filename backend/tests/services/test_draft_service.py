@@ -46,6 +46,9 @@ def _answer(**update: Any) -> dict[str, Any]:
         "course": "voorgerecht",
         "servings": 4,
         "time_minutes": 30,
+        "preparation_minutes": None,
+        "inactive_minutes": None,
+        "cooking_minutes": None,
         "ingredients": ["1 ui", "0.5 liter bouillon"],
         "ingredient_groups": [
             {"heading": "Benodigdheden", "ingredients": ["staafmixer"]}
@@ -68,6 +71,9 @@ def _photos_answer(**update: Any) -> dict[str, Any]:
         "course": "Nagerecht",
         "servings": 6,
         "time_minutes": None,
+        "preparation_minutes": None,
+        "inactive_minutes": None,
+        "cooking_minutes": None,
         "ingredients": ["100 g rijst", "0.5 liter melk"],
         "ingredient_groups": [],
         "steps": ["Kook de rijst in de melk.", "Laat de pudding afkoelen."],
@@ -162,6 +168,9 @@ class TestAnswerSchema:
             "course",
             "servings",
             "time_minutes",
+            "preparation_minutes",
+            "inactive_minutes",
+            "cooking_minutes",
             "ingredients",
             "ingredient_groups",
             "steps",
@@ -174,16 +183,24 @@ class TestAnswerSchema:
             assert definition["required"] == list(definition["properties"])
             assert definition["additionalProperties"] is False
 
-    def test_asks_for_no_tips(self):
+    def test_asks_for_no_tips_or_notes(self):
         schema = answer_schema(_LISTS)
 
         assert "tips" not in schema["properties"]
+        assert "notes" not in schema["properties"]
         assert list(schema["$defs"]) == ["IngredientGroup"]
 
     def test_an_unknown_course_time_or_picture_is_null(self):
         properties = answer_schema(_LISTS)["properties"]
 
-        for name in ["course", "time_minutes", "picture"]:
+        for name in [
+            "course",
+            "time_minutes",
+            "preparation_minutes",
+            "inactive_minutes",
+            "cooking_minutes",
+            "picture",
+        ]:
             assert {"type": "null"} in properties[name]["anyOf"]
 
 
@@ -202,6 +219,16 @@ class TestReadAnswer:
             "* Staafmixer.\n\n"
             "# Bereiden\n\n"
             "Snipper de ui.\n\nKook de soep."
+        )
+
+    def test_the_times_named_apart_are_in_the_first_line(self):
+        answer = _answer(time_minutes=None, preparation_minutes=10, cooking_minutes=30)
+
+        draft = read_answer(json.dumps(answer), _LINK, _LISTS)
+
+        assert draft.description.startswith(
+            "Voorgerecht voor 4 personen ca. 40 min "
+            "(prepareren 10 min, bereiden 30 min).\n\n# Ingrediënten\n\n"
         )
 
     @pytest.mark.parametrize(
@@ -310,6 +337,13 @@ class TestReadAnswer:
                 ),
                 id="tips",
             ),
+            pytest.param(json.dumps(_answer(notes=["minder zout"])), id="notes"),
+            pytest.param(
+                json.dumps(
+                    {k: v for k, v in _answer().items() if k != "inactive_minutes"}
+                ),
+                id="a time named apart missing",
+            ),
         ],
     )
     def test_refuses_an_answer_not_by_the_schema(self, answer: str):
@@ -340,6 +374,9 @@ class TestPhotosAnswerSchema:
             "course",
             "servings",
             "time_minutes",
+            "preparation_minutes",
+            "inactive_minutes",
+            "cooking_minutes",
             "ingredients",
             "ingredient_groups",
             "steps",
@@ -474,22 +511,42 @@ class TestReadPhotosAnswer:
             f"{left}, {top}, {right}, {bottom}"
         )
 
-    def test_the_notes_are_a_tip_under_aantekeningen(self):
+    def test_the_notes_are_bullets_under_aantekeningen_after_an_alert(self):
         answer = _photos_answer(
             notes=[
-                {"line": None, "note": "Pan niet te heet"},
+                {"line": None, "note": "pan niet te heet"},
                 {"line": "100 g rijst", "note": "of zilvervliesrijst"},
             ]
         )
 
         draft = read_photos_answer(json.dumps(answer), _SIZES, _LISTS)
 
-        assert draft.description.endswith(
+        assert draft.description == (
+            "Nagerecht voor 6 personen.\n\n"
+            "Let op: lees de aantekeningen onderaan voordat je begint.\n\n"
+            "# Ingrediënten\n\n"
+            "* 100 g rijst.\n* ½ l melk.\n\n"
             "# Bereiden\n\n"
             "Kook de rijst in de melk.\n\nLaat de pudding afkoelen.\n\n"
             "# Aantekeningen\n\n"
-            "Pan niet te heet\n\n"
-            "100 g rijst: of zilvervliesrijst"
+            "* pan niet te heet\n"
+            "* 100 g rijst: of zilvervliesrijst"
+        )
+
+    def test_the_times_named_apart_are_in_the_first_line(self):
+        answer = _photos_answer(
+            time_minutes=1535,
+            preparation_minutes=35,
+            inactive_minutes=1440,
+            cooking_minutes=60,
+        )
+
+        draft = read_photos_answer(json.dumps(answer), _SIZES, _LISTS)
+
+        assert draft.description.startswith(
+            "Nagerecht voor 6 personen ca. 25 uur 35 min "
+            "(prepareren 35 min, inactief 24 uur, bereiden 1 uur).\n\n"
+            "# Ingrediënten\n\n"
         )
 
     def test_a_first_group_headed_as_the_cards_ingredients_is_its_ingredients(

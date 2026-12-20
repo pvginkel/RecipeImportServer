@@ -130,12 +130,13 @@ again next time.
 - **The golden check**, `golden/test_drafts.py`, drafts each golden page through the draft route
   and compares the draft with the page's kept card, field by field (`golden/comparison.py`). A page
   not in Dutch, by its `<html lang>`, is worded anew on every draft: its amounts are compared
-  exactly, and its title, ingredient lines and group and tip headings are judged by a model grader
-  (`golden/grader.py`), the wording free, on `OPENAI_MODEL` whichever model wrote the draft. A
-  page is `NAME.html` beside its kept card `NAME.txt` in the spec repo's `golden/`, byte for byte.
-  A run with `GOLDEN_WRITE_MISSING_CARDS=1` writes a new page's card from its draft, for a person
-  to read and keep, and fails that page; the next run checks it. `GOLDEN_FOLDER` points the suite
-  at another copy of the folder, such as a worktree of the spec repo.
+  exactly, and its ingredient lines and group headings are judged by a model grader
+  (`golden/grader.py`), the wording free, on `OPENAI_MODEL` whichever model wrote the draft; its
+  title, never translated, is compared exactly. A page is `NAME.html` beside its kept card
+  `NAME.txt` in the spec repo's `golden/`, byte for byte. A run with
+  `GOLDEN_WRITE_MISSING_CARDS=1` writes a new page's card from its draft, for a person to read and
+  keep, and fails that page; the next run checks it. `GOLDEN_FOLDER` points the suite at another
+  copy of the folder, such as a worktree of the spec repo.
 - **The paper check**, in the same module, drafts each paper recipe through the photo draft route,
   its photos in their order, each sent as the app sends a page: turned upright by its orientation
   tag, at most 2,000 px on its long side, a JPEG (`golden/paper.py`). The draft is compared with
