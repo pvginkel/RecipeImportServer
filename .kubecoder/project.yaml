@@ -78,23 +78,3 @@ projects:
       cexec modern-app uv run --project ../backend pytest -m live;
       else echo "golden-live ran no test: it spends OpenAI credits, so it runs only as LIVE_CHECK=1 kc project test --project golden-live";
       fi
-
-  # The Android app, pvginkel/RecipeImportClient, checked out beside this repo
-  # (config.yaml's repos:). Its own .kubecoder/project.yaml carries the same two
-  # commands; they are here too so that `kc project test` from this repo's root
-  # gates a slice that changes the service's API and the app together. The two
-  # copies are kept alike by hand.
-  client:
-    description: >-
-      RecipeImportClient — the recipe import's Android app (Kotlin, Jetpack
-      Compose with Material 3), built with Gradle in the android sidecar.
-    cwd: ../RecipeImportClient
-    # The same two tasks the app's own Jenkinsfile runs. The release build is
-    # unsigned here: the job signs it with apksigner.
-    build: cexec android ./gradlew assembleRelease
-    # The JVM unit tests of the release variant, the screens' UI tests among
-    # them under Robolectric. No emulator or device. A plain run writes no
-    # screenshot: recordRoborazziRelease records them.
-    test: cexec android ./gradlew testReleaseUnitTest
-    # No `lint:` yet: the app has no architecture model to validate, and no
-    # code linter is configured.

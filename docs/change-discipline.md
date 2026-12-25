@@ -28,10 +28,11 @@ slices the build is split into; a slice builds what its `slice.md` asks, within 
 - **RecipeImportServer**, this repo: the Flask service in `backend/`, and the root's suite runner,
   dev stack and CI. Public.
 - **`../RecipeImportClient`**: the Android app, Kotlin and Jetpack Compose with Material 3.
-  Private. Its own `.kubecoder/project.yaml` carries its `build` and `test` verbs, and this repo's
-  `client` component runs the same two commands, so that `kc project test` from this repo's root
-  runs every suite; the two copies are kept alike by hand. Its `README.md` says how it builds and
-  tests, how its screenshots are recorded, and how a push of its `main` releases it.
+  Private. It is built and tested from its own root, `/work/RecipeImportClient`, by the `build` and
+  `test` verbs of its own `.kubecoder/project.yaml`: `kc project test` from this repo's root does
+  not cover it. A phase on the app has `Target: ../RecipeImportClient`, and a slice that touches the
+  app has the app's verbs in its full test run. Its `README.md` says how it builds and tests, how
+  its screenshots are recorded, and how a push of its `main` releases it.
 - **`../RecipeImportDeploy`**: the deploy repo, private: the service's chart, its prd
   configuration and the Terraform its PreSync hook applies, which Argo CD applies from its `main`.
   A commit reaches that `main` only at a SHA a plan Job has read, CI's image pins alone exempt, and
@@ -150,7 +151,7 @@ again next time.
 - **`backend/tests/test_openapi_cache.py` skips**, because there is no frontend beside the backend.
   It is the one skip the suite has.
 - **The app's suite** is the JVM unit tests under `app/src/test/` in `../RecipeImportClient`, run
-  as `kc project test` from its root, or as `kc project test --project client` from this repo's.
+  as `kc project test` from its root, `/work/RecipeImportClient`.
   The environment has no emulator and no device; how the app's screens are tested is the design's
   ruling: Robolectric draws them at a phone's and a tablet's size, on a fake of the service that
   lives with the tests. The client has no lint verb, so its phase gate runs only its tests: a

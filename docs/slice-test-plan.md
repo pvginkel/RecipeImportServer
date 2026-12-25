@@ -33,8 +33,8 @@ The driver has ff-merged every code phase into the base branch, `main`, in each 
 `git status --short` is clean in `/work/RecipeImportServer`, `/work/RecipeImportClient` and
 `/work/RecipeImportDeploy`, and in `/work/scratch/ArgoCDDeploy` when `state.json`'s `bases` names
 it: a dirty tree means an earlier phase left something behind, and that is a finding. Run every
-`kc project` verb from its repo's root: the CLI is cwd-bound, and this repo's `client` component
-runs the app's verbs, the two its own manifest carries, in `../RecipeImportClient`.
+`kc project` verb from its repo's root: the CLI is cwd-bound, and each repo's own manifest has its
+verbs, so the app is built and tested from `/work/RecipeImportClient`.
 
 **This phase may run twice.** Step 3.1 stops it with an `action` while a plan Job is still to be
 run, and the round after the answer runs this doc from the top again. Steps 1 and 2 stand from the
@@ -45,9 +45,17 @@ verdicts; otherwise run them again first.
 
 ```bash
 cd /work/RecipeImportServer
-kc project build    # client: ./gradlew assembleRelease, unsigned, with Android Lint's fatal checks
-kc project test     # backend, golden: pytest; golden-live: no test (1.1); client: testReleaseUnitTest, JVM
+kc project test     # backend, golden: pytest; golden-live: no test (1.1)
 kc project lint     # root: ruff, and arch-validate; backend: ruff, mypy, vulture; golden: ruff, mypy
+```
+
+When the slice changed the app, a phase with `Target: ../RecipeImportClient`, the app's own verbs
+too:
+
+```bash
+cd /work/RecipeImportClient
+kc project build    # ./gradlew assembleRelease, unsigned, with Android Lint's fatal checks
+kc project test     # ./gradlew testReleaseUnitTest, JVM
 ```
 
 When the slice changed `../RecipeImportDeploy`, its own verbs too, and when it changed
@@ -440,7 +448,7 @@ git log --oneline main..origin/main
 ```
 
 Commits listed there landed after the slice began: `git rebase origin/main`, and run step 1's
-`kc project build` and `kc project test --project client` from this repo again. Then:
+`kc project build` and `kc project test` again, from this same root. Then:
 
 ```bash
 git push origin HEAD:main

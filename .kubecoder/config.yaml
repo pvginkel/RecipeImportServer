@@ -15,7 +15,7 @@ repos:
   # works on RecipeImportServer: the slices of all three repositories.
   - url: https://github.com/pvginkel/RecipeImportServerSpecs
     shared: true
-  # The Android app. project.yaml's `client` component runs its verbs.
+  # The Android app. Its own .kubecoder/project.yaml has its verbs.
   - url: https://github.com/pvginkel/RecipeImportClient
   # The deploy repo: the chart, its prd config (the image pin Jenkins writes)
   # and its Terraform with the Keycloak client.

@@ -2,8 +2,8 @@
 # Schema: ${CLAUDE_PLUGIN_ROOT}/docs/project-contract.md
 #
 # The one contract file for the environment's three repositories: the slices
-# of RecipeImportServer, RecipeImportClient (project.yaml's `client`
-# component) and RecipeImportDeploy all live in the spec repo below.
+# of RecipeImportServer, RecipeImportClient and RecipeImportDeploy all live in
+# the spec repo below. A phase on the app has `Target: ../RecipeImportClient`.
 spec_repo = "../RecipeImportServerSpecs"
 design_philosophy = "docs/change-discipline.md"
 
